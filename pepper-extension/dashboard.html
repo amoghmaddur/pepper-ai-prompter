@@ -74,7 +74,7 @@
       <div data-pocket="snippets" hidden>
         <form class="snipform" id="snipForm">
           <input type="text" id="snipTitle" placeholder="Name, e.g. Short intro" aria-label="Template name">
-          <textarea id="snipText" rows="4" placeholder="Hi, I'm {{fullName}}, a {{role}}. You can reach me at {{email}}." aria-label="Template text"></textarea>
+          <textarea id="snipText" rows="4" placeholder="Hi, I'm {{fullName}}. You can reach me at {{email}} or {{phone}}." aria-label="Template text"></textarea>
           <div class="block-h"><span class="small muted" id="snipVars"></span><button class="btn primary" type="submit">Save template</button></div>
         </form>
         <div id="snipList"></div>
@@ -168,7 +168,9 @@
             <small>Stored only in this browser and sent only to the provider above. Never exported.</small></label>
           <label class="field" id="sModelField"><span>Model</span><input type="text" id="sModel"><small id="modelHelp"></small></label>
           <label class="field"><span>Show the Improve button after this many characters</span><input type="number" id="sMin" min="2" max="40"></label>
-          <label class="check"><input type="checkbox" id="sImprove"> Show the Improve button on the chat box (Alt+Enter also improves)</label>
+          <label class="check"><input type="checkbox" id="sImprove"> Show the Improve button on AI chat boxes (Alt+Enter also improves)</label>
+          <label class="check"><input type="checkbox" id="sSearch"> Show the Improve button on search boxes, wherever Pepper is on</label>
+          <label class="field"><span>When what I type is unclear</span><select id="sUnclear"><option value="guess">Make a smart guess, and say what it assumed</option><option value="ask">Ask me first</option></select></label>
           <div class="toolbar"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" id="testKey">Test connection</button><span class="saved" id="settingsSaved" aria-live="polite"></span></div>
           <p class="small" id="testNote" aria-live="polite"></p>
         </form>

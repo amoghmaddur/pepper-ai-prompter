@@ -116,8 +116,8 @@ function renderHome() {
 /* ---------------- YOU ---------------- */
 // The first group is what onboarding asked; required answers can be changed but not emptied.
 const GROUPS = [
-  { title: "The basics", ids: ["name", "q3", "q4", "q1", "q2", "q5", "q6", "focus"] },
-  { title: "How you like answers", ids: ["q8", "q9", "q14", "q13", "q12"] },
+  { title: "The basics", ids: ["name", "q1", "q2", "q5", "q6", "focus"] },
+  { title: "How you like answers", ids: ["q8", "q9", "q13", "q12"] },
   { title: "How Pepper works for you", ids: ["q10", "q11", "q15", "q7"] }
 ];
 const EXTRA_Q = {
@@ -602,6 +602,8 @@ function renderSettings() {
   $("consentRows").querySelectorAll("input[data-site]").forEach(i => i.onchange = () => setConsent({ [i.dataset.site]: { learning: i.checked } }));
   AI.fillSelect($("sProvider"), D.settings.provider || "none");
   $("sImprove").checked = D.settings.improveButton !== false;
+  $("sSearch").checked = D.settings.searchButton !== false;
+  $("sUnclear").value = D.settings.unclear === "ask" ? "ask" : "guess";
   $("sKey").value = "";
   $("sKey").placeholder = hasKey() ? `A key is saved (${D.settings.keyHint || "hidden"}). Paste a new one to replace it.` : "Paste your key";
   $("sModel").value = D.settings.model || "";
@@ -644,7 +646,7 @@ async function saveSettings() {
   // Keys go to the worker's vault, never into storage that web pages' scripts could read.
   if (key && keyedAI(provider)) await chrome.runtime.sendMessage({ type: "SET_KEY", provider, apiKey: key });
   else await chrome.runtime.sendMessage({ type: "SET_KEY", provider }); // a different provider drops the old key
-  await store({ op: "objPatch", key: "pepper_settings", patch: { model: $("sModel").value.trim(), minChars: Math.max(2, Math.min(40, +$("sMin").value || 6)), improveButton: $("sImprove").checked } });
+  await store({ op: "objPatch", key: "pepper_settings", patch: { model: $("sModel").value.trim(), minChars: Math.max(2, Math.min(40, +$("sMin").value || 6)), improveButton: $("sImprove").checked, searchButton: $("sSearch").checked, unclear: $("sUnclear").value } });
   $("sKey").value = "";
 }
 $("settingsForm").onsubmit = async (e) => { e.preventDefault(); await saveSettings(); flashSaved("settingsSaved"); };

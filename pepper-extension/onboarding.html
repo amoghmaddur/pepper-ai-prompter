@@ -30,10 +30,13 @@
   </section>
 
   <section class="step" data-step="you" hidden>
-    <h1>First, who are you?</h1>
-    <label class="field big"><span>What should I call you?</span><input type="text" id="name" autocomplete="given-name" placeholder="Your first name" maxlength="60"></label>
-    <label class="field big"><span>What do you do?</span><input type="text" id="role" placeholder="e.g. CS grad student, product designer, nurse" maxlength="120"></label>
-    <p class="why">I use this to pick the right expert for your prompts and to greet you. It never leaves this browser unless you add a model key.</p>
+    <h1>Hi! What should I call you?</h1>
+    <label class="field big"><span>Your first name</span><input type="text" id="name" autocomplete="given-name" placeholder="Your first name" maxlength="60"></label>
+    <h2>Where should I help you write?</h2>
+    <div class="cards two" id="where"></div>
+    <h2>When what you type is unclear, should I…</h2>
+    <div class="cards two" id="unclear"></div>
+    <p class="why">That's all I need. I work from what you want each time, not from who you are, and you can change these any time.</p>
   </section>
 
   <section class="step" data-step="sites" hidden>

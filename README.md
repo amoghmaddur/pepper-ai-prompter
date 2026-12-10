@@ -7,7 +7,7 @@
 ![No server](https://img.shields.io/badge/backend-none-B5395F)
 ![Version](https://img.shields.io/badge/version-0.4.0-2E6B4A)
 
-### [▶ Try the prompt engine in your browser](https://amoghmaddur.github.io/pepper-ai-prompter/) · [What's new in 0.4](CHANGELOG.md)
+### [▶ Try the prompt engine in your browser](https://amoghmaddur.github.io/pepper-ai-prompter/) · [What's new](CHANGELOG.md)
 
 ![Typing a rough, misspelt prompt in ChatGPT, clicking Pepper's Improve button and getting a chef's full recipe brief, then Pepper filling a job application](demo/media/pepper-demo.gif)
 

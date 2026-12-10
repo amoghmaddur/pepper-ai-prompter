@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 — reads first, then writes (2026-12-10)
+
+- **Pepper reads what you typed before it writes.** It works out what it is (a question, a task, a follow-up, a search), what it's about, the details you gave and what's missing, then improves it for where it's going. No fixed template: a quick question stays a question, a real task gets the detail an expert would add.
+- **What you want, not who you are.** Your role, field, goals and memories no longer go into prompts or the writing helper. Setup asks where you want help and whether Pepper should guess or ask when something's unclear, instead of what you do.
+- **Improve in search boxes.** On any site where Pepper is on, the Improve button turns a rough search into a sharper one.
+- **Ask AI explains.** Select text and Ask AI says what it is, gives the background, and suggests what to ask next; each question goes to Write, where Pepper turns it into a prompt for your AI, with the selection attached. Save the explanation to your Pocket, or improve your own writing from there.
+- **Paste into the Pocket.** With the Pocket open, Ctrl+V keeps a link, text, a screenshot or a file.
+
 ## 0.4.0 — the floating companion (2026-11-22)
 
 Pepper grows from a prompt writer on five AI sites into a small companion that floats wherever you want it.

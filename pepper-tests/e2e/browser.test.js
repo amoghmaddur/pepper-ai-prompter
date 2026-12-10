@@ -125,8 +125,9 @@ test("panel flows (open-root test copy)", { timeout: 180000 }, async (t) => {
       await P(gpt, "#result").waitFor({ state: "visible" });
       assert.match(await P(gpt, "#engine").textContent(), /^Written by Pepper on this device\./);
       const body = await P(gpt, "#prompt").innerText();
-      assert.match(body, /^You're an experienced recruiter and career coach in software\.\nWrite a cover letter for the Stripe new-grad SWE role\./);
-      assert.match(body, /About me: I'm a graduate student in software\./);
+      assert.match(body, /^You're an experienced recruiter and career coach\. Write a cover letter for the Stripe new-grad SWE role\./);
+      assert.ok(!/graduate student/.test(body), "who she is never goes in");
+      assert.match(body, /ask me for them first/, "the AI asks for the job description instead of guessing");
       assert.match(body, /no em dashes/);
       assert.equal(await P(gpt, "#prompt .sec-l").count(), 0, "a plain prompt, not six boxes");
       assert.deepEqual(await P(gpt, '#tools button[data-t]:visible').allTextContents(), ["Shorter", "Longer"], "formal and casual need an AI");
@@ -221,8 +222,8 @@ test("panel flows (open-root test copy)", { timeout: 180000 }, async (t) => {
       assert.equal(call.headers["x-api-key"], "sk-ant-test");
       assert.ok(!call.body.system.includes("payments ledger"), "file text not in system prompt");
       assert.match(call.body.messages[0].content, /<file name="resume.txt">\nBuilt a payments ledger at Acme in Rust.\n<\/file>/);
-      assert.match(call.body.system, /Stay under 250 words/, "Q15 Light tier");
-      assert.match(call.body.system, /about to send to ChatGPT/);
+      assert.match(call.body.system, /Keep the rewrite under 250 words/, "Q15 Light tier");
+      assert.match(call.body.system, /about to send a message to ChatGPT/);
       assert.match(call.body.messages[0].content, /<rough>\nwrite a cover letter for the Stripe new-grad SWE role\n<\/rough>/);
       const assume = await P(gpt, "#assume .as input").evaluateAll(els => els.map(e => e.value));
       assert.deepEqual(assume, ["I am applying for roles in the United States.", "I graduate in May 2027."]);
@@ -244,7 +245,7 @@ test("panel flows (open-root test copy)", { timeout: 180000 }, async (t) => {
     });
 
     await t.test("Improve in place: type in the chat box, one click rewrites it there, Undo puts it back, Alt+Enter works too", async () => {
-      apiReply = "===UNDERSTOOD===\nYou want a study plan for your algorithms exam.\n===PROMPT===\nI'm a graduate student in software. Give me a 5-day study plan for my algorithms exam, about 2 hours a day, hardest topics first.\n===WHY===\n- Turned the shorthand into a clear request\n- Asked for a day-by-day plan\n===ASSUMPTIONS===\n- My exam is next week.";
+      apiReply = "===UNDERSTOOD===\nYou want a study plan for your algorithms exam.\n===PROMPT===\nGive me a 5-day study plan for my algorithms exam, about 2 hours a day, hardest topics first.\n===WHY===\n- Turned the shorthand into a clear request\n- Asked for a day-by-day plan\n===ASSUMPTIONS===\n- My exam is next week.";
       await storage.set({ pepper_active_project: null });
       const box = gpt.locator("#prompt-textarea");
       const sent = await gpt.evaluate(() => window.__sent.length);
@@ -257,14 +258,14 @@ test("panel flows (open-root test copy)", { timeout: 180000 }, async (t) => {
       await until(async () => (await P(gpt, "#impText").textContent()) === "Undo", 5000);
       assert.equal(apiCalls.length, before + 1, "one call");
       assert.match(apiCalls.at(-1).body.messages[0].content, /<rough>\nstudy plan algos exam\n<\/rough>/);
-      assert.match(await box.innerText(), /^I'm a graduate student in software\. Give me a 5-day study plan/);
+      assert.match(await box.innerText(), /^Give me a 5-day study plan/);
       assert.ok(!/ASSUMPTIONS|UNDERSTOOD|WHY|You want a study plan/.test(await box.innerText()), "only the prompt goes in the box");
       await until(async () => /^Got it\. You want a study plan for your algorithms exam\./.test(await P(gpt, "#toast").textContent()), 2000);
       await gpt.screenshot({ path: path.join(SHOTS, "improve-done.png") });
       await P(gpt, "#imp").click(); // Undo
       await until(async () => (await box.innerText()).trim() === "study plan algos exam", 3000);
       await box.click(); await gpt.keyboard.press("End"); await gpt.keyboard.press("Alt+Enter");
-      await until(async () => /^I'm a graduate student/.test(await box.innerText()), 5000);
+      await until(async () => /^Give me a 5-day study plan/.test(await box.innerText()), 5000);
       assert.equal(await gpt.evaluate(() => window.__sent.length), sent, "Pepper never sends");
       await P(gpt, "#orb").click();
       assert.equal(await P(gpt, "#result").isVisible(), true, "the panel shows what was just improved");

@@ -68,7 +68,8 @@ const PAGES = {
 PAGES["example.org"] = `<!doctype html><html><head><meta charset="utf-8"><title>Remote work notes</title>
 <style>body{margin:0;font:16px/1.6 Georgia,serif;background:#fff;color:#222}main{max-width:720px;margin:0 auto;padding:32px 24px 200px}
 textarea,#ce{width:100%;min-height:80px;border:1px solid #bbb;border-radius:8px;padding:10px;font:15px/1.5 system-ui}#dz{margin-top:16px;border:2px dashed #999;border-radius:12px;padding:30px;text-align:center}</style></head>
-<body><main><h1>Remote work notes</h1>
+<body><main><form role="search" onsubmit="return false"><input type="search" id="siteSearch" name="q" placeholder="Search this site" style="width:60%;padding:8px"></form>
+<h1>Remote work notes</h1>
 <p id="para">Remote work boosts focus for many teams because fewer interruptions leave longer blocks for deep work.</p>
 <label for="notes">Your notes</label><textarea id="notes">i think teh plan is  good ,but i dont know</textarea>
 <div id="ce" contenteditable="true">draft here</div>

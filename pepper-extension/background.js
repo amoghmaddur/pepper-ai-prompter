@@ -368,7 +368,7 @@ function setupMenus() {
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const id = info.menuItemId;
   if (id === "pepper-fix") return summon(tab, { type: "OPEN_PANEL", tab: "fix", text: info.selectionText || "" });
-  if (id === "pepper-ask") return summon(tab, { type: "OPEN_PANEL", tab: "prompt", text: info.selectionText || "" });
+  if (id === "pepper-ask") return summon(tab, { type: "OPEN_PANEL", tab: "ask", text: info.selectionText || "" });
   let item = null;
   if (id === "pepper-save-selection") item = { kind: "snippet", text: info.selectionText, title: (info.selectionText || "").slice(0, 60) };
   if (id === "pepper-save-link") item = { kind: "link", url: info.linkUrl, title: info.selectionText || info.linkUrl };

@@ -50,11 +50,13 @@ History older than 90 days is deleted automatically, and Pepper keeps at most 2,
 
 Only if you have added an API key. Pepper sends these to the one provider you chose (`generativelanguage.googleapis.com`, `api.anthropic.com` or `api.openai.com`), using your key. With Chrome's built-in AI the same text stays on your computer:
 
-1. **When you click Improve (on the chat box or in the panel) or press Alt+Enter:** what you typed; on an AI site, the last 2,400 characters of the conversation on screen, so follow-ups make sense; your profile answers; your active memories; the active project's name, type and description; the text of that project's attached files (up to 2,500 characters per file and 6,000 in total); if you ticked "Use this page", the page's address and up to 2,500 characters of its text; the approach; a length limit.
+1. **When you click Improve (on the chat box or in the panel) or press Alt+Enter:** what you typed; on an AI site, the last 2,400 characters of the conversation on screen, so follow-ups make sense; how you like answers (tone, format, length, things to avoid, language), never your role, field, goals or memories; the active project's name, type and description; the text of that project's attached files (up to 2,500 characters per file and 6,000 in total); if you ticked "Use this page", the page's address and up to 2,500 characters of its text; the approach; a length limit.
 2. **When you click Shorter, Longer, More formal or More casual:** the current prompt.
-3. **When you use Fix, Improve, Shorter, More formal, Similar ideas or Explain:** the text you chose, and your role, tone, audience and things to avoid.
-4. **When you click "Suggest memories":** up to 30 of your recorded prompts, each cut to 800 characters.
-5. **When you click "Test connection":** the word "ping".
+3. **When you use Fix, Improve, Shorter, More formal, Similar ideas or Explain:** the text you chose, your usual tone and the things to avoid. Never your role, field or other details about you.
+4. **When you use Ask AI on a selection:** the text you selected, the paragraph around it, and the page's title and address.
+5. **When you click Improve on a website's search box:** what you typed in it and the site's address. Never your files.
+6. **When you click "Suggest memories":** up to 30 of your recorded prompts, each cut to 800 characters.
+7. **When you click "Test connection":** the word "ping".
 
 **Your profile, the text of your project files and any text you ask Pepper to fix go to that provider when you use these features with a key set.** What the provider does with that data is governed by your agreement with them, not by Pepper. [needs review]
 
