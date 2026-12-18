@@ -125,6 +125,23 @@ These run in a real Chromium with the extension loaded, against mock copies of t
 **Results.** Written by `npm run eval`. The full report, including every case Pepper got wrong, is [`reports/eval-latest.md`](reports/eval-latest.md).
 
 <!-- results:start -->
+<!-- written by scripts/eval.js from reports/eval-latest.json; rerun `npm run eval` to refresh. Do not edit by hand: `npm run doctor` checks it. -->
+| What was checked | Result | Cases | Source |
+|---|---|---|---|
+| Topic read correctly (an arguable case accepts either listed answer) | 84.4% (54/64) | 64 | script output |
+| Topic read correctly, arguable cases left out | 89.4% (42/47) | 47 | script output |
+| Same cases through v0.5.2's topic reader (baseline) | 84.4% (54/64) | 64 | script output |
+| Held-out cases (written before any fix): topic read correctly | 80.0% (24/30); v0.5.2 reader 83.3% | 30 | script output |
+| Kind of request read correctly (task, question, follow-up) | 96.3% (52/54) | 54 | script output |
+| Asks you only for what only you have: precision / recall | 54.5% / 85.7% | 47 | script output |
+| Your own words kept in Pepper's draft | 98.5% (65/66 terms) | 66 | script output |
+| Who-you-are details sent to the AI, by version | v0.5.2 100.0% · v0.6.0 0.0% · v0.7.0 0.0% | 51 | script output |
+| Who-you-are details in Pepper's own draft, by version | v0.5.2 29.4% · v0.6.0 0.0% · v0.7.0 0.0% | 51 | script output |
+| Drafts opening with the same three words (lower is less template) | v0.5.2 15.7% · v0.7.0 11.8% | 51 | script output |
+| Searches kept as short, one-line searches with your terms | 87.5% (7/8) | 8 | script output |
+| Privacy check before the free AI: catches / false alarms | 100.0% / 0.0% | 8 + 10 | script output |
+| Made-up-claim check: catches / false alarms | 100.0% / 0.0% | 10 + 12 | script output |
+| Live answers from the free AI | not recorded: 13 of 13 requests refused (HTTP 400 ×12, HTTP 401 ×1) on 2026-12-18 | 13 attempts | missing; the failed attempt is recorded in data/recorded/outage-2026-12-18.json |
 <!-- results:end -->
 
 **Reproduce every number:** run `npm run eval`, offline, then `npm run doctor`, which recomputes it all. [`ATTESTATION.md`](ATTESTATION.md) has the boundary table. It says, for every number, which record and script it comes from, and whether it is a record, a script output, my input, a model's output or missing.
@@ -159,6 +176,37 @@ These run in a real Chromium with the extension loaded, against mock copies of t
 Pepper's own writer (no AI), from the current code. `npm run eval` regenerates this block and `npm run doctor` checks it.
 
 <!-- example:start -->
+<!-- written by scripts/eval.js from the current code (Pepper's own writer, no AI); `npm run doctor` checks it -->
+
+**You type to ChatGPT:** `write a cover letter for the stripe new grad swe role`
+
+**Pepper writes:**
+
+```text
+You're an experienced recruiter and career coach. Write a cover letter for the stripe new grad swe role. Include an opening about why this role and company, not a generic line; 2–3 of my strongest real experiences matched to the job's requirements; and [brackets] for anything you need from me. Keep it under 350 words, confident and specific. Keep a professional tone, no em dashes. If you need the job description and my background, ask me for them first.
+```
+
+**What you meant, as Pepper read it:** You want the AI to write a cover letter for the stripe new grad swe role.
+
+**You type to ChatGPT:** `chiken curry recipe spicy`
+
+**Pepper writes:**
+
+```text
+You're an experienced home chef. Give me a complete, authentic recipe for a spicy chicken curry. Include ingredients with exact quantities for 4 servings, with good substitutes for anything hard to find or not fresh (fresh vs. dried, whole vs. ground spices) and how each swap changes the taste; prep first (marinating, chopping, grinding or roasting the masala), then numbered cooking steps with times and heat levels; how to tell each stage is right: colour, smell, texture and consistency; and how to make it hotter or milder to taste. Assume a normal home kitchen and ingredients from an ordinary grocery store.
+```
+
+**What you meant, as Pepper read it:** You want a complete, authentic recipe for a spicy chicken curry.
+
+**You type in a search box:** `chiken curry recipie`
+
+**Pepper writes:**
+
+```text
+chicken curry recipe
+```
+
+**What you meant, as Pepper read it:** You're looking for a recipe: chicken curry.
 <!-- example:end -->
 
 The walkthrough video and GIF in [`demo/media/`](demo/media/) were recorded with v0.5.1. The panel has changed since.
