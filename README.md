@@ -128,17 +128,17 @@ These run in a real Chromium with the extension loaded, against mock copies of t
 <!-- written by scripts/eval.js from reports/eval-latest.json; rerun `npm run eval` to refresh. Do not edit by hand: `npm run doctor` checks it. -->
 | What was checked | Result | Cases | Source |
 |---|---|---|---|
-| Topic read correctly (an arguable case accepts either listed answer) | 84.4% (54/64) | 64 | script output |
-| Topic read correctly, arguable cases left out | 89.4% (42/47) | 47 | script output |
+| Topic read correctly (an arguable case accepts either listed answer) | 96.9% (62/64) | 64 | script output |
+| Topic read correctly, arguable cases left out | 95.7% (45/47) | 47 | script output |
 | Same cases through v0.5.2's topic reader (baseline) | 84.4% (54/64) | 64 | script output |
-| Held-out cases (written before any fix): topic read correctly | 80.0% (24/30); v0.5.2 reader 83.3% | 30 | script output |
-| Kind of request read correctly (task, question, follow-up) | 96.3% (52/54) | 54 | script output |
-| Asks you only for what only you have: precision / recall | 54.5% / 85.7% | 47 | script output |
-| Your own words kept in Pepper's draft | 98.5% (65/66 terms) | 66 | script output |
+| Held-out cases (written before any fix): topic read correctly | 83.3% (25/30); v0.5.2 reader 83.3% | 30 | script output |
+| Kind of request read correctly (task, question, follow-up) | 100.0% (54/54) | 54 | script output |
+| Asks you only for what only you have: precision / recall | 100.0% / 100.0% | 47 | script output |
+| Your own words kept in Pepper's draft | 100.0% (66/66 terms) | 66 | script output |
 | Who-you-are details sent to the AI, by version | v0.5.2 100.0% · v0.6.0 0.0% · v0.7.0 0.0% | 51 | script output |
 | Who-you-are details in Pepper's own draft, by version | v0.5.2 29.4% · v0.6.0 0.0% · v0.7.0 0.0% | 51 | script output |
 | Drafts opening with the same three words (lower is less template) | v0.5.2 15.7% · v0.7.0 11.8% | 51 | script output |
-| Searches kept as short, one-line searches with your terms | 87.5% (7/8) | 8 | script output |
+| Searches kept as short, one-line searches with your terms | 100.0% (8/8) | 8 | script output |
 | Privacy check before the free AI: catches / false alarms | 100.0% / 0.0% | 8 + 10 | script output |
 | Made-up-claim check: catches / false alarms | 100.0% / 0.0% | 10 + 12 | script output |
 | Live answers from the free AI | not recorded: 13 of 13 requests refused (HTTP 400 ×12, HTTP 401 ×1) on 2026-12-18 | 13 attempts | missing; the failed attempt is recorded in data/recorded/outage-2026-12-18.json |
