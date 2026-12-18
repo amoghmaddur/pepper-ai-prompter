@@ -1,4 +1,4 @@
-/* Pepper — The Personal AI Prompter · dashboard (v0.4). No network of its own;
+/* Pepper — The Personal AI Prompter · dashboard (v0.7). No network of its own;
    model calls go through the worker. Every list write goes through the
    worker's serialized queue, so a tab writing at the same moment can't be
    overwritten. Opens onboarding instead while setup isn't finished. */

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Pepper — The Personal AI Prompter · the floating companion (v0.4)
+   Pepper — The Personal AI Prompter · the floating companion (v0.7)
    On the five AI sites: writes prompts, inserts them (never sends), and with
    consent records sends, replies and ratings. On any other page (when the
    user keeps Pepper floating, or summons it): fixes and improves text, keeps

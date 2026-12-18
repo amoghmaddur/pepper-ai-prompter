@@ -1,4 +1,4 @@
-/* Pepper — The Personal AI Prompter · onboarding (v0.4).
+/* Pepper — The Personal AI Prompter · onboarding (v0.7).
    One question per screen. Pepper's features stay locked until every required
    answer is in (A.REQUIRED plus where Pepper floats). Optional steps can be
    skipped. All writes go through the worker's serialized queue. */

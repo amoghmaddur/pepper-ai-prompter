@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Pepper — The Personal AI Prompter · assistant logic (v0.4)
+   Pepper — The Personal AI Prompter · assistant logic (v0.7)
    Pure functions for the floating companion: setup rules, personalization,
    autofill field matching, snippet templates, quick text fixes, helper
    prompts, page context, reminders and the Pocket. No DOM, no chrome.*,
