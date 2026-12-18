@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pepper: case study</title>
+<meta name="description" content="How Pepper 0.7 stopped sending who you are to the AI (51 of 51 requests in 0.5.2, 0 of 51 in 0.7), how that was checked, and what the checks cannot tell you.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.3' r='.8'%3E%3Cstop offset='0' stop-color='%2398D9B0'/%3E%3Cstop offset='.45' stop-color='%232E6B4A'/%3E%3Cstop offset='1' stop-color='%23123222'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='28' fill='url(%23g)'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="playground.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="index.html"><span class="corn" aria-hidden="true"></span>Pepper</a>
+    <nav aria-label="Sections">
+      <a href="#problem">Problem</a>
+      <a href="#built">What I built</a>
+      <a href="#metric">The metric</a>
+      <a href="#boundary">Verified vs inferred</a>
+      <a href="#limit">The limit</a>
+      <a href="index.html#playground">Try it</a>
+    </nav>
+    <a class="gh" href="https://github.com/amoghmaddur/pepper-ai-prompter">GitHub</a>
+  </div>
+</header>
+
+<main class="cs">
+  <header class="cs-h">
+    <p class="kicker">Case study · Pepper 0.7 · browser extension and validation harness</p>
+    <h1>A prompt rewriter that writes from what you want, never from who you are</h1>
+    <p class="lede">Pepper rewrites a rough message to an AI chat into a clear one and puts it back in the chat box. You still press send. Version 0.5.2 sent the user's whole profile with every request, and the AI used it where it didn't belong. Version 0.7 sends none of it. On the same 51 test requests, a made-up person's details reached the AI in 51 requests under 0.5.2 and in 0 under 0.7. A positive and a negative control show that the scan behind those numbers works. What the harness cannot tell you is whether Pepper's rewrites get better answers. Nothing in the repository measures that, and this page doesn't claim it.</p>
+  </header>
+
+  <h2 id="problem">The problem</h2>
+  <p>The person I built it for is someone who uses ChatGPT, Claude or Gemini every day, starting with me. They type something rough, like <code>write a cover letter for the stripe new grad swe role</code>, and get a generic answer back. Fixing the prompt by hand every time is slow, so they stop doing it.</p>
+  <p>Earlier versions of Pepper fixed vagueness the obvious way. They asked a few questions at setup (your role, your field, your goals) and sent those answers along with every request, with an instruction to use only what was relevant. That created two problems, and they are the ones this version attacks:</p>
+  <ul>
+    <li><b>A privacy cost.</b> Personal details went to a third-party AI on every request, including requests that had nothing to do with them.</li>
+    <li><b>A correctness risk.</b> The AI used the details anyway. My degree and "software engineer" turned up in prompts about other things. In a cover letter, a sentence like "I'm a graduate student in software" is a claim made in your name that you never typed.</li>
+  </ul>
+  <p>Earlier versions also needed an API key, which is a liability to anyone who pastes one into a browser extension.</p>
+
+  <h2 id="built">What I built</h2>
+  <p>Pepper 0.7 is a Chrome, Brave and Edge extension (Manifest V3). It has no API keys and no server.</p>
+  <div class="flow" role="img" aria-label="Architecture: the request is read by core.js; Pepper's own writer drafts at once; an AI, if there is one, rewrites it; secretIn guards the free AI; dropInvented removes claims about you; the result goes into the box and you press send.">
+    <div class="row">
+      <div class="box"><b>You type a rough message</b>in an AI chat box</div>
+      <span class="to" aria-hidden="true">→</span>
+      <div class="box"><b>core.js reads it</b>kind, topic, details given, what only you can add</div>
+      <span class="to" aria-hidden="true">→</span>
+      <div class="box"><b>Pepper's own writer</b>drafts a version at once, with no AI</div>
+    </div>
+    <div class="row">
+      <div class="box"><b>Chrome's on-device AI</b>if the computer has it; nothing leaves the machine</div>
+      <span class="to" aria-hidden="true">or</span>
+      <div class="box check"><b>secretIn</b>text shaped like a key, password or card number stops here</div>
+      <span class="to" aria-hidden="true">→</span>
+      <div class="box"><b>free keyless AI</b>text.pollinations.ai, marked private</div>
+    </div>
+    <div class="row">
+      <div class="box check"><b>dropInvented</b>claims about you that you never typed come out and wait as assumptions</div>
+      <span class="to" aria-hidden="true">→</span>
+      <div class="box end"><b>The rewrite goes into the box</b>you read it and press send</div>
+    </div>
+    <p class="note">If the AI refuses, sends back nothing, is too slow, or the privacy check stops it, Pepper's own draft goes in instead, and the panel says so.</p>
+  </div>
+  <p>In a few sentences:</p>
+  <ul>
+    <li>A rule-based reader (<code>pepper-extension/lib/core.js</code>) works out what kind of request it is, what it's about, which details you gave, and what only you could add. It runs instantly, offline, and can say why it read a request the way it did.</li>
+    <li>Pepper's own writer drafts a prompt from that reading straight away. If an AI is available, the AI rewrites it, using the reading as hints: Chrome's on-device AI first, then a free service that needs no key. Pepper never tells the AI who you are.</li>
+    <li>Two checks guard the AI path. <code>secretIn</code> keeps anything shaped like a credential, an ID or a card number away from the free service. <code>dropInvented</code> takes out any claim about you that you never typed and shows it as an assumption you can add back.</li>
+    <li>Pepper never presses send.</li>
+  </ul>
+  <p>The harness beside it runs offline with no model and no key:</p>
+  <ul>
+    <li>labelled cases;</li>
+    <li>the v0.5.2 and v0.6.0 engines, copied from the repository's own history, as baselines;</li>
+    <li>an ethics gate (privacy and honesty) that must pass before anything is computed;</li>
+    <li>a plausibility audit that must pass before anything is published;</li>
+    <li>a doctor that recomputes every published number and fails if one differs.</li>
+  </ul>
+
+  <h2 id="metric">The measurable improvement</h2>
+  <div class="metric">
+    <b class="big">51 of 51 → 0 of 51</b>
+    <span>requests that carried a made-up person's details to the AI: v0.5.2, then v0.7.0, on the same 51 everyday requests</span>
+  </div>
+  <p>The harness gives a made-up person 9 distinctive details, runs the same 51 everyday requests through each version, and scans every AI request and every draft for those details. A scan that finds nothing could just be broken, so two controls run with it. The positive control requires the scan to catch v0.5.2, which it does in 51 of 51 requests. The negative control requires 0 hits when there is no profile, so the scan isn't matching words that are in the requests anyway. v0.6.0 also scores 0 of 51. v0.5.2's own drafts carried the details in 15 of 51, or 29.4%.</p>
+  <p>What did not improve, stated with the same care:</p>
+  <ul>
+    <li><b>Reading the topic of a new request.</b> On 30 held-out cases, written before any fix and never used to choose one, Pepper reads the topic right in 83.3% (25 of 30). That is the same as v0.5.2's reader. On the main cases it scores 96.9%, but that figure is inflated, because the fixes were chosen from those cases. It was 84.4% before them.</li>
+    <li><b>Live answers.</b> On the evening the comparison against a plain "improve this prompt" instruction was to be recorded, the free AI refused all 13 requests. Nothing was estimated in their place.</li>
+  </ul>
+  <p>The harness also catches the bugs it was built for. Each of the reader's seven regression tests came from an error the first run found. All seven fail on the engine before the fixes and pass after them, and <code>npm run doctor</code> repeats that check on every run.</p>
+
+  <h2 id="boundary">Verified and inferred</h2>
+  <table>
+    <thead><tr><th>Verified by a script, from records in the repository</th><th>A judgment, and labelled as one</th><th>Not known</th></tr></thead>
+    <tbody>
+      <tr><td>The leak scan's counts for v0.5.2, v0.6.0 and v0.7.0, with both controls</td><td>The expected answer for each case. These were drafted with Claude Code under my direction, the same tool that drafted the reader, and adopted as labels.</td><td>Whether a rewrite gets a better answer from an AI</td></tr>
+      <tr><td>Topic, kind and asking accuracy on the labelled cases, including the held-out set</td><td>Whether a detail is something "only you have", which decides when Pepper should ask</td><td>What real people type: Pepper collects nothing</td></tr>
+      <tr><td>What the privacy and claim checks catch on known shapes: 8 of 8 and 10 of 10, with no false alarms</td><td>The expected outcome of each break attempt, written before it ran</td><td>How Chrome's on-device AI rewrites, since the harness can't reach it</td></tr>
+      <tr><td>That every published number matches a fresh recompute, and that the regression tests fail before the fixes</td><td>My confidence in each prediction, given before the harness existed</td><td>Whether the free AI's outage was temporary</td></tr>
+    </tbody>
+  </table>
+  <p><a href="https://github.com/amoghmaddur/pepper-ai-prompter/blob/main/ATTESTATION.md">ATTESTATION.md</a> traces every number to the script and the record behind it.</p>
+
+  <h2 id="failures">Failure modes</h2>
+  <ul>
+    <li><b>Drift.</b> The code changes and the report doesn't. Each report stores the sha256 of every input, and the doctor fails until the evaluation runs again.</li>
+    <li><b>Claims in shapes the check doesn't know.</b> In deliberate break attempts, 2 of 10 phrasings got past the made-up-claim check, such as "Highlight my 5 years of experience".</li>
+    <li><b>Secrets in shapes the check doesn't know.</b> 3 of 8 privacy break attempts got through: a password with no digit, a key with spaces in it, and a key split over two lines.</li>
+    <li><b>A third-party AI that changes or stops.</b> On 2026-12-17 the free service refused every request. Pepper falls back to its own writer and says so, and the browser tests check that path.</li>
+    <li><b>Labels that share the reader's blind spots.</b> The same tool drafted both. The held-out set, the v0.5.2 baseline and the arguable-case figures expose some of that, but no second person labelled the cases.</li>
+    <li><b>Mock sites.</b> The browser tests run against local copies of the AI sites. A real redesign could break Pepper's box detection with no test failing.</li>
+  </ul>
+
+  <h2 id="limit">The one limitation it cannot verify</h2>
+  <div class="limit">
+    <p><b>Whether a Pepper rewrite gets you a better answer from the AI.</b> That needs people rating real answers to the original and the rewritten prompt, without knowing which is which. The repository has no such data. The live recording that would have been a first step was blocked by the outage. Every accuracy figure above describes how Pepper reads and rewrites requests on labelled cases. None of them describes answer quality.</p>
+  </div>
+
+  <h2 id="try">Try it</h2>
+  <ul>
+    <li><b>In the browser, nothing to install:</b> <a href="index.html#playground">the playground</a> runs the same <code>core.js</code> the extension ships, with no AI, and nothing typed leaves the page.</li>
+    <li><b>From a fresh clone,</b> with Node.js 20 or newer and nothing else:</li>
+  </ul>
+<pre><code>git clone https://github.com/amoghmaddur/pepper-ai-prompter.git
+cd pepper-ai-prompter
+npm test
+npm run doctor
+node scripts/against.js 8d0a524 pepper-tests/unit/reader.test.js</code></pre>
+  <p>The last command runs the reader's regression tests against the engine as it was before the fixes. All seven fail there.</p>
+  <ul>
+    <li><b>The extension:</b> load the <code>pepper-extension</code> folder unpacked (<a href="https://github.com/amoghmaddur/pepper-ai-prompter#usage-load-the-extension">instructions</a>). A <a href="index.html#video">walkthrough video</a> recorded with an earlier version (0.5.1) is on the playground page.</li>
+  </ul>
+
+  <h2 id="how">How I worked</h2>
+  <p>The idea, the verification, the orchestration and the oversight are mine. I used Claude Code (Claude Opus 5.5) as a directed tool. It drafted the code, the tests, the case files and first drafts of the documents, ran the checks, and reported what failed. I found the problems that drove each version by using Pepper myself. I gave each prediction its confidence before the harness existed, and decided what shipped and what was cut. I stayed skeptical of what the tool reported, which is why the evidence includes the runs that failed. One prediction missed outright: I expected the topic reader to reach the 85% bar, and on new requests it didn't.</p>
+
+  <h2 id="next">What's next</h2>
+  <ol>
+    <li>Record live answers once the free AI answers again (<code>npm run record -- --probe</code>, then <code>npm run record</code>), to test the fourth prediction.</li>
+    <li>Run a small blind rating study of answers to original and rewritten prompts. That is the only way to address the limitation above.</li>
+    <li>Have the cases labelled a second time, by someone independent.</li>
+    <li>Turn the break attempts that got through into new held-out cases before fixing the checks, so the fixes can be measured honestly.</li>
+  </ol>
+</main>
+
+<footer class="foot">
+  <p>Pepper, the personal AI prompter · by Amogh Maddur · <a href="https://github.com/amoghmaddur/pepper-ai-prompter">source</a> · MIT licence</p>
+</footer>
+</body>
+</html>

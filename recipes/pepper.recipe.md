@@ -32,8 +32,8 @@ Do not start a phase until the one before it has passed.
 |---|---|---|---|
 | 0. Ethics gate | `npm run doctor -- --pre` | Every privacy and honesty check passes. | Stop and fix the FAIL lines. Nothing else may run; `scripts/eval.js` refuses on its own. |
 | 1. Unit tests | `npm test` | All tests pass. | Stop. Fix the code. If the test itself is wrong, explain why in `FRICTIONAL.md` before you change it. |
-| 2. Evaluation | `npm run eval` | The gate passes and the plausibility audit passes. | Treat every number as wrong until you find the cause. Copy nothing into documents. |
-| 3. Report check | `npm run doctor` | The report and the README results match a fresh recompute. | Run `npm run eval` again. Never edit a number by hand. |
+| 2. Evaluation | `npm run eval` | The gate passes and the plausibility audit passes. | Treat every number as wrong until you find the cause. A failed audit publishes nothing: `reports/` and the README keep the last good run, and `RUN_LOG.md` records the failure. Copy nothing into documents. |
+| 3. Report check | `npm run doctor` | The report and the README results match a fresh recompute, the report's plausibility audit passed, and every reader regression test fails on the engine before its fix and passes on this one. | Run `npm run eval` again. Never edit a number by hand. If the regression check fails, find out whether a test was weakened or the engine regressed, and fix that. Never loosen a test to make it pass. |
 | 4. Browser tests, when the UI changed | `npm run test:browser` | All tests pass in a real Chromium. | Stop and fix. Never loosen a wait or an assertion to make a test pass. |
 | 5. Live recording, optional, needs the internet | `npm run record` | The recording finishes with three answers per case. | Keep the previous recording. Write the failure and its error into `FRICTIONAL.md`. |
 
@@ -41,9 +41,11 @@ Do not start a phase until the one before it has passed.
 
 - `scripts/lib/gate.js` is the ethics gate.
   - Privacy: credentials in tracked files and in all of git history, personal email addresses, private file types, `.gitignore` and `git status`.
-  - Honesty: version consistency, placeholders, this file and its card being a matched pair, every named command existing, every report having been written by a script, the README results block and the case labels.
+  - Honesty: version consistency, placeholders, this file and its card being a matched pair, every named command existing, every report having been written by a script, the README results block, the case labels, and every percentage in the docs tracing to a script-written report or `RUN_LOG.md` (a confidence or a bar must say so on its line).
 - `scripts/eval.js` computes every number from the records and runs the plausibility audit. It writes `reports/eval-latest.json`, `reports/eval-latest.md`, `output/eval-<time>.json`, the README results block and a `RUN_LOG.md` entry.
-- `scripts/doctor.js` runs the gate, then recomputes the latest report and compares it.
+- `scripts/doctor.js` runs the gate, then recomputes the latest report, compares it and checks that its plausibility audit passed. Last, it runs the reader's regression tests on the engine at commit `8d0a524`, before their fixes, where every one must fail, and on the current engine, where every one must pass.
+- `scripts/against.js` runs one test file against the prompt engine as it was at an earlier commit. It changes no file. Use it to show that a new regression test fails on the code before your fix.
+- `scripts/break.js` runs the deliberate break attempts and prints what happened. It changes nothing and is never used to choose a fix.
 - `scripts/record-live.js` records real answers from the free AI into `data/recorded/`.
 - `scripts/lib/metrics.js` holds the metric functions. Hand-worked answers in `scripts/test/metrics.test.js` check them.
 - `pepper-tests/` holds the extension's tests: unit tests (`node --test`) and browser tests (Playwright).
@@ -52,7 +54,7 @@ Do not start a phase until the one before it has passed.
 
 1. Read the required reads and the last `RUN_LOG.md` entries.
 2. Run phases 0 and 1. If either fails, stop and report.
-3. Make the change, and keep it small. If it changes what Pepper writes or sends, first add a known-answer case to `data/eval/cases.json`. Never change `data/eval/heldout.json` to fit a fix.
+3. Make the change, and keep it small. If it changes what Pepper writes or sends, first add a known-answer case to `data/eval/cases.json`. Never change `data/eval/heldout.json` to fit a fix. When you fix a bug, add a regression test, and show that it fails on the code before the fix with `node scripts/against.js <commit-before-the-fix> <test-file>`.
 4. Run phases 1 to 3, and phase 4 if the UI changed.
 5. Add a dated entry to `FRICTIONAL.md` with five things:
    - what was tried;
@@ -66,6 +68,28 @@ Do not start a phase until the one before it has passed.
    - what is still unverified.
 
    Never call something verified when no check covers it.
+
+### Commands, verbatim
+
+Run these from the repository root, exactly as written, in this order. Stop at the first one that fails.
+
+```
+npm run doctor -- --pre
+npm test
+npm run eval
+npm run doctor
+npm run break
+```
+
+Only when the UI changed:
+
+```
+cd pepper-tests
+npm install
+npx playwright install chromium
+cd ..
+npm run test:browser
+```
 
 ## Output contract
 
@@ -94,7 +118,8 @@ Any number in any document comes from `reports/eval-latest.json`, or is labelled
 ## Verification checks
 
 - `npm test` runs the extension's unit tests and the harness's own tests.
-- `npm run doctor` runs the privacy and honesty checks, then the report recompute.
+- `npm run doctor` runs the privacy and honesty checks, then the report recompute, then the regression check: every test in `pepper-tests/unit/reader.test.js` must fail on the engine at commit `8d0a524` and pass on the current one.
+- `npm test` includes a check that the free AI connector keeps an empty answer (EMPTY) apart from a refusal (ERROR), and one that text shaped like a secret makes no network call at all.
 - The plausibility audit inside `npm run eval` checks:
   - every rate is between 0 and 1;
   - the case counts match the files;
@@ -111,6 +136,30 @@ Any number in any document comes from `reports/eval-latest.json`, or is labelled
 - `FRICTIONAL.md` gets one dated entry per working session. Mark reconstructed entries "(retrospective)".
 - `PREDICTIONS.md`: append the after-run fields. Never edit the before-run fields.
 - Never log credentials, private data or conversation transcripts.
+
+### Log template
+
+The scripts write `RUN_LOG.md` entries themselves. Never write one by hand. An entry looks like this:
+
+```
+## <UTC time, e.g. 2026-12-18T00:57:29Z> · <eval | doctor | doctor --pre> · commit <short hash>
+- <PASS | FAIL>: <checks passed>/<checks run> checks passed[. Failed: <names of the failed checks>]
+```
+
+An `eval` entry lists instead: the gate result, the plausibility result, the headline numbers, the live-answer status and the files written. A refused or stopped run says so on its first line.
+
+Write each `FRICTIONAL.md` entry by hand, in this form, one per working session:
+
+```
+## <YYYY-MM-DD> <short title>
+Date (mark retrospective entries): <YYYY-MM-DD>[ (retrospective)]
+What I tried and expected: <the plan and what you expected to happen>
+What happened / what I found difficult or checked: <what happened, with the numbers a script printed>
+What I did next: <the fix, or the decision not to fix>
+What Claude or another person contributed: <who did what; the person's decisions are theirs>
+What I understand now / still do not understand: <what is known, and what is still open>
+Evidence, commit, and next step: commit `<hash>`; <files>; <next step>
+```
 
 ## Stop conditions
 

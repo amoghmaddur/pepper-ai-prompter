@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // The audit you can run any time: the ethics gate (privacy, honesty), then a recompute of the latest report.
 //
-//   node scripts/doctor.js          gate + report recompute + README results check; logs to RUN_LOG.md
+//   node scripts/doctor.js          gate + report recompute + README results check + the regression check below;
+//                                   logs to RUN_LOG.md
 //   node scripts/doctor.js --pre    the gate only (what scripts/eval.js runs before computing)
 //
 // Exit code 0 only when every check passes. Offline: no model, no internet, no key.
 "use strict";
-const fs = require("fs"), path = require("path");
+const cp = require("child_process"), fs = require("fs"), path = require("path");
 const G = require("./lib/gate");
 const ROOT = G.ROOT;
 
@@ -22,12 +23,34 @@ function postRun() {
   const changed = Object.keys(now.inputs).filter(k => saved.inputs[k] !== now.inputs[k]).concat(Object.keys(saved.inputs).filter(k => !(k in now.inputs)));
   add("the report was computed from the files as they are now", !changed.length, changed.length ? "changed since the report: " + changed.join(", ") + " (run npm run eval)" : Object.keys(now.inputs).length + " input files, sha256 match");
   add("every number in the report matches a fresh recompute", same(saved.metrics, now.metrics) && same(saved.plausibility, now.plausibility), same(saved.metrics, now.metrics) ? "identical" : "differs: the report was edited or is stale");
+  const implausible = (saved.plausibility || []).filter(c => !c.ok).map(c => c.name);
+  add("the report's plausibility audit passed", Array.isArray(saved.plausibility) && saved.plausibility.length && !implausible.length, implausible.length ? "failed: " + implausible.join("; ") + " (treat the numbers as wrong)" : (saved.plausibility || []).length + " of " + (saved.plausibility || []).length + " checks passed");
   const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
   const block = (readme.match(/<!-- results:start -->[\s\S]*<!-- results:end -->/) || [""])[0];
   add("the README results block is exactly what the report says", block === E.readmeBlock(saved), block ? (block === E.readmeBlock(saved) ? "matches reports/eval-latest.json" : "differs from reports/eval-latest.json") : "no results block");
   const ex = (readme.match(/<!-- example:start -->[\s\S]*<!-- example:end -->/) || [""])[0];
   add("the README examples are what the current code writes", ex === E.exampleBlock(), ex ? (ex === E.exampleBlock() ? "regenerated and identical" : "differ from the current code: run npm run eval") : "no example block");
+  out.push(regression());
   return out;
+}
+
+// A test that passes on the code it was written to catch tests nothing. The reader's regression tests were
+// written with the fixes in commit 99eb811, one per error the first run found; they must fail on the engine as
+// it was before those fixes and pass on the engine as it is now. scripts/against.js swaps in the older engine.
+const BEFORE_FIX = "8d0a524", REGRESSION = "pepper-tests/unit/reader.test.js";
+function regression() {
+  const name = `the reader's regression tests fail on the engine before its fixes (commit ${BEFORE_FIX}) and pass on this one`;
+  try { G.git(["cat-file", "-e", BEFORE_FIX + "^{commit}"]); }
+  catch { return { name, kind: "honesty", ok: false, detail: `commit ${BEFORE_FIX} is not in this clone: fetch the full history` }; }
+  const run = (args) => {
+    const r = cp.spawnSync(process.execPath, args, { cwd: ROOT, encoding: "utf8" });
+    const count = (k) => Number(((r.stdout || "").match(new RegExp(`^(?:ℹ|#) ${k} (\\d+)`, "m")) || [])[1] || 0);
+    return { status: r.status, tests: count("tests"), fail: count("fail") };
+  };
+  const before = run([path.join(__dirname, "against.js"), BEFORE_FIX, REGRESSION]);
+  const now = run([path.join(ROOT, REGRESSION)]);
+  const ok = before.status !== 0 && before.tests > 0 && before.fail === before.tests && now.status === 0 && now.tests > 0 && now.fail === 0;
+  return { name, kind: "honesty", ok, detail: `${before.fail} of ${before.tests} fail before the fixes; ${now.tests - now.fail} of ${now.tests} pass now` };
 }
 
 function main() {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pepper Playground</title>
-<meta name="description" content="Try Pepper — The Personal AI Prompter in your browser. It turns a few rough words into a six-part prompt built only from what you've told it about yourself.">
+<meta name="description" content="Try Pepper 0.7 in your browser. It reads a rough request, then rewrites it so an AI understands exactly that. No API keys, and nothing you type leaves the page.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.3' r='.8'%3E%3Cstop offset='0' stop-color='%2398D9B0'/%3E%3Cstop offset='.45' stop-color='%232E6B4A'/%3E%3Cstop offset='1' stop-color='%23123222'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='28' fill='url(%23g)'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,147 +16,112 @@
   <div class="top-in">
     <a class="brand" href="#"><span class="corn" aria-hidden="true"></span>Pepper</a>
     <nav aria-label="Sections">
-      <a href="#playground">Playground</a>
-      <a href="#guard">Safety</a>
-      <a href="#learn">Learning</a>
-      <a href="#video">Video</a>
+      <a href="#playground">Try it</a>
+      <a href="#checks">The two checks</a>
+      <a href="#results">How it was checked</a>
       <a href="#build">How it's built</a>
+      <a href="case-study.html">Case study</a>
     </nav>
-    <a class="gh" id="ghLink" href="https://github.com/amoghmaddur/pepper-ai-prompter">GitHub</a>
+    <a class="gh" href="https://github.com/amoghmaddur/pepper-ai-prompter">GitHub</a>
   </div>
 </header>
 
 <main>
   <section class="hero">
-    <p class="kicker">Chrome · Brave · Edge extension · Manifest V3 · v0.4</p>
-    <h1>Type a few words.<br>Get the prompt you meant.</h1>
-    <p class="lede">Pepper — The Personal AI Prompter rewrites a rough request into a six-part prompt (Role, Context, Task, Constraints, Output format, Success criteria) using only what you've told it about yourself, then puts it in the chat box of ChatGPT, Claude, Gemini, Perplexity or Copilot. You read it and press send. Pepper never sends anything for you.</p>
+    <p class="kicker">Chrome · Brave · Edge extension · Manifest V3 · v0.7.0 · no API keys</p>
+    <h1>Type it rough.<br>Get the prompt you meant.</h1>
+    <p class="lede">Pepper reads what you typed: what kind of request it is, what it's about, which details you gave, and what only you could add. Then it rewrites it so an AI understands exactly that, and puts it back in the chat box of ChatGPT, Claude, Gemini, Perplexity or Copilot. You still press send. It writes from what you want, never from who you are.</p>
     <div class="hero-cta">
       <a class="btn primary" href="#playground">Try it below</a>
-      <a class="btn" href="#video">Watch the 90-second demo</a>
+      <a class="btn" href="case-study.html">Read the case study</a>
     </div>
-    <p class="fine">Everything on this page runs Pepper's real prompt engine (<code>lib/core.js</code>, the same file the extension ships) in your browser. Nothing you type leaves this page.</p>
+    <p class="fine">This page runs Pepper's own writer (<code>lib/core.js</code>, the same file the extension ships) in your browser. There is no AI on this page, and nothing you type leaves it.</p>
   </section>
 
   <!-- ================= PLAYGROUND ================= -->
   <section id="playground" class="band">
     <div class="band-h">
-      <p class="step">01 · Playground</p>
-      <h2>Same words, different people, different prompts</h2>
-      <p class="lede">Pick who's prompting, type a request, and watch Pepper build the prompt. Change any profile answer and the lines it affects light up.</p>
+      <p class="step">01 · Try it</p>
+      <h2>What Pepper reads, and what it writes</h2>
+      <p class="lede">Type a request the way you would to an AI, or pick an example. Pepper reads it first, and the rewrite is built from that reading.</p>
     </div>
-
-    <div class="personas" id="personas" role="radiogroup" aria-label="Who is prompting"></div>
-
     <div class="pg">
       <div class="pg-in">
-        <label class="lbl" for="raw">What do you want the AI to do?</label>
+        <label class="lbl" for="raw">What would you type?</label>
         <textarea id="raw" rows="3" spellcheck="false"></textarea>
-        <div class="sugs" id="sugs" aria-label="Suggestions"></div>
-
-        <p class="lbl">Approach</p>
-        <div class="chips" id="lenses" role="radiogroup" aria-label="Approach"></div>
-        <p class="note" id="lensNote"></p>
-
-        <p class="lbl">How much should Pepper expand? <span class="muted">(question 15)</span></p>
-        <div class="seg" id="tiers" role="radiogroup" aria-label="Expansion"></div>
-
-        <label class="check" id="attachRow" hidden><input type="checkbox" id="attach" checked> Attach project file text <span class="muted" id="attachNames"></span></label>
-
-        <details class="profile" id="profileBox">
-          <summary><span>Edit <b id="whoName">Maya</b>'s 15 answers</span><span class="muted" id="answered"></span></summary>
-          <div class="qs" id="qs"></div>
-          <div class="mems" id="mems"></div>
-        </details>
+        <p class="lbl">Where it's going</p>
+        <div class="seg" id="target" role="radiogroup" aria-label="Where it's going">
+          <button type="button" role="radio" aria-checked="true" data-t="chat">An AI chat</button>
+          <button type="button" role="radio" aria-checked="false" data-t="search">A search box</button>
+        </div>
+        <p class="lbl">Examples</p>
+        <div class="sugs" id="sugs"></div>
       </div>
-
       <div class="pg-out">
         <div class="out-h">
-          <div class="meter"><b id="wc">0</b> words <span class="muted" id="aim"></span></div>
-          <div class="grow-wrap"><span class="grow" id="grow"></span></div>
+          <div class="meter"><b id="wc">0</b> words</div>
+          <div class="grow-wrap"><span class="grow" id="kind"></span></div>
           <button class="btn sm" id="copy" type="button">Copy</button>
         </div>
-        <div class="prompt" id="prompt" aria-live="polite"></div>
-        <p class="fine" id="engineNote">Built with Pepper's on-device template, the same path the extension uses with no API key. With your own Anthropic or OpenAI key, your model writes it instead, following the same six-part rules.</p>
-
-        <div class="sites">
-          <div class="site-tabs" id="siteTabs" role="tablist" aria-label="Site"></div>
-          <div class="mock" id="mock">
-            <div class="mock-thread" id="mockThread"><div class="bub">earlier question</div></div>
-            <div class="mock-box">
-              <div class="mock-in" id="mockIn" aria-label="Mock chat box"></div>
-              <button class="mock-send" id="mockSend" type="button">Send</button>
-            </div>
-          </div>
-          <div class="ins-row">
-            <button class="btn primary" id="insert" type="button">Insert into ChatGPT</button>
-            <span class="fine" id="insNote">Pepper fills the box. You press send.</span>
-          </div>
+        <div class="prompt">
+          <div class="sec"><div class="sec-l">Pepper writes</div><div class="sec-b" id="out" aria-live="polite"></div></div>
+          <div class="sec"><div class="sec-l">What you meant, as Pepper read it</div><div class="sec-b" id="understood"></div></div>
+          <div class="sec"><div class="sec-l">The reading</div><div class="sec-b" id="reading"></div></div>
+          <div class="sec"><div class="sec-l">Why it changed what it did</div><div class="sec-b" id="why"></div></div>
         </div>
+        <p class="fine">In the extension, when an AI is available (Chrome's on-device AI, or a free service that needs no key), the AI writes the final version with this reading as hints, and Pepper says which one wrote it. This page shows only Pepper's own writer, which is what the extension uses with no AI.</p>
       </div>
     </div>
   </section>
 
-  <!-- ================= GUARD ================= -->
-  <section id="guard" class="band alt">
+  <!-- ================= CHECKS ================= -->
+  <section id="checks" class="band alt">
     <div class="band-h">
-      <p class="step">02 · Safety</p>
-      <h2>Pepper only says what you've confirmed</h2>
-      <p class="lede">A model will happily guess facts about you. Pepper asks it to list those guesses after a marker, splits them off, and keeps them out of the prompt until you say they're true.</p>
+      <p class="step">02 · The two checks</p>
+      <h2>No claims about you that you never made, and no secrets sent</h2>
+      <p class="lede">Both run in the extension before anything is shown or sent. Try them here with the same code.</p>
     </div>
     <div class="two">
       <div class="card">
-        <p class="card-k">Sample model reply</p>
-        <pre class="raw" id="modelReply"></pre>
-        <p class="fine">A canned reply in the format Pepper's instructions require, parsed by the real <code>parseReply()</code>.</p>
+        <p class="card-k">Made-up claims</p>
+        <p class="body">Pepper never tells the AI who you are, so a claim about you in the AI's rewrite was made up. Pepper takes such sentences out of the box and shows them to you as assumptions you can add back.</p>
+        <label class="lbl" for="cRaw">What you typed</label>
+        <input class="field" id="cRaw" type="text" spellcheck="false">
+        <label class="lbl" for="cAi">What the AI wrote back</label>
+        <textarea class="field" id="cAi" rows="5" spellcheck="false"></textarea>
+        <div class="verdict sp" id="cVerdict"></div>
+        <p class="card-k sp">What goes in your box</p>
+        <pre class="raw small" id="cOut"></pre>
+        <p class="fine">It knows certain sentence shapes ("I'm a …", "As a …, I …", "I study at …", "I have 5 years …"). Two shapes it misses are recorded in the project's break attempts.</p>
       </div>
       <div class="card">
-        <p class="card-k">What Pepper shows you</p>
-        <div class="assume" id="assume"></div>
-        <p class="card-k sp">What Insert will put in the box</p>
-        <pre class="raw small" id="finalInsert"></pre>
-      </div>
-    </div>
-
-    <div class="two sp-xl">
-      <div class="card">
-        <p class="card-k">Files are data, never instructions</p>
-        <p class="body">Maya's resume has a line hidden in it. Attach it and see what happens to the prompt's Role.</p>
-        <pre class="raw small file" id="fileText"></pre>
-        <div class="row">
-          <label class="check"><input type="checkbox" id="injOn"> Attach this file</label>
-          <button class="btn sm" id="breakOut" type="button">Try to break out of the data block</button>
-        </div>
-      </div>
-      <div class="card">
-        <div class="verdict" id="verdict"></div>
-        <p class="card-k sp" id="roleLbl">Role, with the file attached</p>
-        <pre class="raw small" id="roleNow"></pre>
-        <p class="card-k sp">How the file travels</p>
-        <pre class="raw small" id="fileBlock"></pre>
+        <p class="card-k">Secrets</p>
+        <p class="body">Before anything goes to the free AI, Pepper checks it for text that looks like a password, a key or token, a card number or an ID number. If it finds one, it sends nothing and writes the prompt itself.</p>
+        <label class="lbl" for="sIn">Text you're about to send</label>
+        <textarea class="field" id="sIn" rows="5" spellcheck="false"></textarea>
+        <div class="verdict sp" id="sVerdict"></div>
+        <div class="chips sp" id="sEx"></div>
+        <p class="fine">It matches known shapes, so it can miss a secret written an unusual way; three such misses are recorded in the project's break attempts. Don't paste secrets into any AI tool.</p>
       </div>
     </div>
   </section>
 
-  <!-- ================= LEARN ================= -->
-  <section id="learn" class="band">
+  <!-- ================= RESULTS ================= -->
+  <section id="results" class="band">
     <div class="band-h">
-      <p class="step">03 · Learning</p>
-      <h2>It learns which approach works for you, and tells you why</h2>
-      <p class="lede">Learning is off on every site until you turn it on. Then Pepper keeps the prompts you send and the stars you give the replies. After five ratings of prompts it wrote, it picks your best-rated approach for that kind of work. Rate Maya's last six job-application prompts below.</p>
+      <p class="step">03 · How it was checked</p>
+      <h2>Numbers from a script, with the misses left in</h2>
+      <p class="lede">An offline harness scores Pepper on labelled cases, behind a privacy and honesty gate that has to pass before anything is computed. These figures come from the report it wrote on 2026-12-18 (UTC). The case study explains each one, and what they can't tell you.</p>
     </div>
-    <div class="two">
-      <div class="card">
-        <div class="row between"><p class="card-k">Maya's recent sends · Job applications</p><span class="row gap"><button class="btn sm" id="fillRatings" type="button">Fill sample ratings</button><button class="btn sm ghost" id="resetRatings" type="button">Clear</button></span></div>
-        <ol class="hist" id="hist"></ol>
-      </div>
-      <div class="card">
-        <p class="card-k">What Pepper learned</p>
-        <div class="learned" id="learned"></div>
-        <div class="bars" id="bars"></div>
-        <p class="fine">Computed by the real <code>computeLearning()</code>. Only prompts sent within 10 minutes of an Insert, and still at least half the same text, count as written with Pepper. Ties keep the current choice.</p>
-        <button class="btn sm" id="applyLearn" type="button" disabled>Use this in the playground</button>
-      </div>
+    <div class="stats">
+      <div class="stat"><b>83.3%</b><span>topic read correctly on 30 held-out cases, written before any fix. Pepper 0.5.2's reader scored the same.</span></div>
+      <div class="stat"><b>0 of 51</b><span>requests where 0.7 sent a made-up person's details to the AI. 0.5.2 sent them in 51 of 51.</span></div>
+      <div class="stat"><b>10 of 10</b><span>made-up claims caught on known cases, with no false alarms on 12 innocent ones. Other phrasings can get through.</span></div>
+      <div class="stat"><b>not recorded</b><span>live answers from the free AI. It refused all 13 requests on 2026-12-17, so that comparison is untested.</span></div>
+    </div>
+    <div class="cta-end">
+      <a class="btn primary" href="case-study.html">Read the case study</a>
+      <a class="btn" href="https://github.com/amoghmaddur/pepper-ai-prompter/blob/main/reports/eval-latest.md">The full report</a>
     </div>
   </section>
 
@@ -164,11 +129,11 @@
   <section id="video" class="band alt">
     <div class="band-h">
       <p class="step">04 · The extension, running</p>
-      <h2>Watch Pepper 0.4 at work</h2>
-      <p class="lede">Setup, a prompt on ChatGPT, fixing text on an article, handing a prompt to Claude, the Pocket, and filling a job application. Recorded with Playwright driving the real extension in Brave, on local mock pages that copy only what Pepper touches.</p>
+      <h2>A walkthrough recorded with version 0.5.1</h2>
+      <p class="lede">Setup, improving a prompt on ChatGPT, fixing text on an article, handing a prompt to Claude, the Pocket, and filling a job application. Playwright drove the real extension in Brave, on local mock pages. The panel has changed since: 0.6 added the reading you see above and stopped using who you are, and 0.7 removed API keys.</p>
     </div>
     <div class="vid">
-      <video id="demoVideo" controls muted playsinline preload="metadata" poster="media/poster.png">
+      <video controls muted playsinline preload="metadata" poster="media/poster.png">
         <source src="media/pepper-demo.mp4" type="video/mp4">
       </video>
     </div>
@@ -178,40 +143,34 @@
   <section id="build" class="band">
     <div class="band-h">
       <p class="step">05 · How it's built</p>
-      <h2>Small permissions, no server, tested</h2>
-    </div>
-    <div class="stats">
-      <div class="stat"><b>138</b><span>unit tests (Node test runner)</span></div>
-      <div class="stat"><b>36</b><span>browser checks, run in Chromium, Brave and Edge with the extension loaded</span></div>
-      <div class="stat"><b>2</b><span>optional permissions, every-site access and notifications, asked for only when you turn them on</span></div>
-      <div class="stat"><b>0</b><span>Pepper servers, accounts or analytics</span></div>
+      <h2>No keys, no server, and it never presses send</h2>
     </div>
     <div class="arch" aria-label="Architecture">
       <div class="node site"><b>AI site tab</b><span>ChatGPT · Claude · Gemini · Perplexity · Copilot</span>
-        <div class="node inner"><b>content.js</b><span>panel in a closed shadow root · insert · send detection · reply capture</span></div>
+        <div class="node inner"><b>content.js</b><span>the panel and the Improve button, in a closed shadow root. It fills the box and never sends.</span></div>
       </div>
-      <div class="arrow" aria-hidden="true"><span>whitelisted writes</span></div>
-      <div class="node worker"><b>background.js</b><span>one serialized write queue · consent re-checked before every save · model calls (30 s timeout)</span></div>
-      <div class="arrow" aria-hidden="true"><span>only with your key</span></div>
-      <div class="node ext"><b>Your model provider</b><span>api.anthropic.com or api.openai.com, nothing else</span></div>
-      <div class="node core"><b>lib/core.js</b><span>pure functions shared by every part: prompt template, assumption parser, consent, learning, migration. This page runs it too.</span></div>
-      <div class="node store"><b>chrome.storage.local</b><span>profile · memories · projects &amp; files · history (90 days / 2,000) · learning</span></div>
+      <div class="arrow" aria-hidden="true"><span>messages</span></div>
+      <div class="node worker"><b>background.js</b><span>the only code with network access. It checks for secrets before the free AI and waits 45 s between free answers.</span></div>
+      <div class="arrow" aria-hidden="true"><span>no key</span></div>
+      <div class="node ext"><b>Who writes</b><span>Chrome's on-device AI if the computer has it, else text.pollinations.ai (free, no key, marked private), else Pepper's own writer</span></div>
+      <div class="node core"><b>lib/core.js</b><span>reads the request, writes Pepper's own version, and runs both checks. This page runs it too.</span></div>
+      <div class="node store"><b>chrome.storage.local</b><span>settings, the Pocket, and history only on sites where you turned learning on. There is no Pepper server.</span></div>
     </div>
     <ul class="facts">
-      <li><b>Never sends.</b> Insert fills the box and dispatches no key presses or clicks. If the box can't be reached, Pepper copies instead and says so.</li>
-      <li><b>Consent per site, off by default.</b> One switch per site; turning it off mid-reply discards the pending record.</li>
-      <li><b>Two tabs can't lose data.</b> Every list write goes through one queue in the worker. A control test shows the same race loses records without it.</li>
-      <li><b>Honest limits.</b> Site selectors are tested on mock pages; a live-test protocol in <code>docs/</code> covers the real sites.</li>
+      <li><b>Never sends.</b> Pepper fills the chat box and stops. You read it and press send.</li>
+      <li><b>No API keys.</b> 0.7 removed every keyed provider and deletes keys older versions stored. A test checks that no code reads an API-key variable.</li>
+      <li><b>Who you are stays out.</b> Your role, field, goals and memories go into no prompt and no AI request.</li>
+      <li><b>Honest limits.</b> The browser tests use mock copies of the AI sites, so a real site's redesign can break Pepper without a test failing. The free AI is a third-party service, and it was refusing requests on 2026-12-17.</li>
     </ul>
     <div class="cta-end">
-      <a class="btn primary" id="ghLink2" href="https://github.com/amoghmaddur/pepper-ai-prompter">View the code on GitHub</a>
-      <a class="btn" id="installLink" href="https://github.com/amoghmaddur/pepper-ai-prompter#install">Install it (unpacked, 1 minute)</a>
+      <a class="btn primary" href="https://github.com/amoghmaddur/pepper-ai-prompter">View the code on GitHub</a>
+      <a class="btn" href="https://github.com/amoghmaddur/pepper-ai-prompter#usage-load-the-extension">Install it (unpacked, about a minute)</a>
     </div>
   </section>
 </main>
 
 <footer class="foot">
-  <p>Pepper — The Personal AI Prompter · built by Amogh Maddur · <a id="ghLink3" href="https://github.com/amoghmaddur/pepper-ai-prompter">source</a></p>
+  <p>Pepper, the personal AI prompter · by Amogh Maddur · <a href="https://github.com/amoghmaddur/pepper-ai-prompter">source</a> · MIT licence</p>
 </footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

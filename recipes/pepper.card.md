@@ -21,10 +21,11 @@ What the harness can check, offline, from records in this repository:
 
 What it can't check:
 - **Whether a rewrite gets you a better answer.** That needs people rating real answers. The repository has no such data, and no number here claims it.
-- **What any real user typed.** The cases are written by hand, so the accuracy numbers describe these cases, not traffic.
+- **What any real user typed.** The cases were written for this harness, so the accuracy numbers describe these cases, not real traffic.
 - **Whether the free AI behaves the same tomorrow.** It is a third-party service. Its only anonymous model was refusing every request on 2026-12-17 (see Failure modes).
 - **Chrome's on-device AI.** It isn't reachable from Node, so its answers are not in the recording.
-- **Claims that don't match the made-up-claim check's sentence shapes,** such as "with 5 years of experience" in the middle of a sentence.
+- **Claims that don't match the made-up-claim check's sentence shapes,** such as "my 5 years of experience" or "for me, a graduate student". `npm run break` shows both getting through.
+- **Secrets written in shapes the privacy check doesn't know,** such as a key with spaces in it or a password with no digit. `npm run break` shows three such misses.
 
 ## Dependencies
 
@@ -40,8 +41,14 @@ Run every command from the repository root.
 ```
 npm run doctor -- --pre   # the ethics gate alone: privacy and honesty. Nothing should run if this fails.
 npm test                  # the extension's unit tests and the harness's own tests. Offline.
-npm run eval              # gate, then every number, then the plausibility audit; writes reports/ and a RUN_LOG.md entry. Offline.
-npm run doctor            # gate, then recomputes the latest report and checks the README results match it.
+npm run eval              # gate, then every number, then the plausibility audit; writes reports/ and the README results only if
+                          # the audit passes, and a RUN_LOG.md entry either way. Offline.
+npm run doctor            # gate, then recomputes the latest report, checks its plausibility audit passed and the README matches it,
+                          # then checks the reader's regression tests fail on the engine before their fixes and pass on this one.
+npm run break             # deliberate break attempts on the checks and the reader; prints what happened, changes nothing.
+node scripts/against.js 8d0a524 pepper-tests/unit/reader.test.js
+                          # one test file against the engine as it was at an earlier commit (here, before the reader fixes):
+                          # all seven tests fail there. Changes no file.
 npm run verify            # all of the above, in order, stopping at the first failure.
 npm run test:browser      # end-to-end tests in a real Chromium with the extension loaded. Needs the Playwright install.
 npm run record            # real answers from the free AI, saved to data/recorded/. Needs the internet; about 25 minutes.
@@ -58,9 +65,9 @@ npm run record            # real answers from the free AI, saved to data/recorde
 
 ## Failure modes
 
-1. **Drift.** The code changes but the report doesn't. Each report stores the sha256 of `core.js`, both baselines, the case files and the recording. When any of them changes, `npm run doctor` fails until `npm run eval` runs again. The README results block is checked the same way.
+1. **Drift.** The code changes but the report doesn't. Each report stores the sha256 of `core.js`, both baselines, the case files and the recording. When any of them changes, `npm run doctor` fails until `npm run eval` runs again. The README results block is checked the same way. Tests can drift too: a test loosened until it passes on broken code tests nothing, so `npm run doctor` checks that the reader's regression tests still fail on the engine before their fixes.
 2. **Contract violation.** A rewrite says something about you that you never typed. For example, "I'm a graduate student" in a cover-letter prompt. Pepper never sends your profile to the AI. Even so, an AI can make a claim like that up. The made-up-claim check takes such sentences out and shows them as assumptions. It only knows certain sentence shapes. The harness measures what it catches and what it misses, with known-answer cases of both kinds.
 3. **The free AI goes away or changes.** The free AI is a third-party service, and it can change or stop without notice. On 2026-12-17, its only anonymous model refused every request, whatever model name was sent. Pepper falls back to its own writer and says so ("The free AI didn't answer, so I wrote it myself"); the browser tests check that path. The live recording can't be made while the service refuses.
-4. **Label error and shared assumptions.** I wrote the case labels myself, and the same person wrote the reader. Mistakes in how I read requests could therefore show up in both, and the accuracy would look better than it is. Arguable cases are marked, and the report also gives the accuracy with them left out. The held-out set was written before any fix. A second person labelling the cases would catch more than this does.
+4. **Label error and shared assumptions.** The case labels and the reader were both drafted with the same tool, Claude Code, under my direction. A blind spot in how it reads requests could show up in both, and the accuracy would look better than it is. Arguable cases are marked, and the report also gives the accuracy with them left out. The held-out set was written before any fix, and the v0.5.2 reader is scored on the same cases. A second person labelling the cases independently would catch more than this does; agreement between labellers is not measured.
 5. **Tuning to the test.** Fixing the reader on the same cases that measure it inflates the number. Fixes are made only for errors seen in `cases.json`. `heldout.json` is never used to choose a fix; it shows whether a fix carries over.
 6. **Privacy false alarm or miss.** The privacy check can stop an ordinary request (false alarm) or let a real secret through (miss). Both rates are measured on known cases. A miss on a shape the check doesn't know about is possible and is not measured.

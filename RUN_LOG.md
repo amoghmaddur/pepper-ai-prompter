@@ -24,3 +24,60 @@ One entry per run of `npm run eval` (and of `npm run doctor`), appended by the s
 ## 2026-12-18T00:57:45Z · doctor · commit 99eb811
 - PASS: 17/17 checks passed
 
+## 2026-12-18T01:11:44Z · doctor --pre · commit e766831
+- FAIL: 13/14 checks passed. Failed: every percentage in the docs traces to a script-written report or the run log
+
+## 2026-12-18T01:11:52Z · doctor --pre · commit e766831
+- PASS: 14/14 checks passed
+
+## 2026-12-18T01:23:22Z · doctor --pre · commit e766831
+- PASS: 14/14 checks passed
+
+## 2026-12-18T01:23:36Z · doctor --pre · commit e766831
+- PASS: 14/14 checks passed
+
+## 2026-12-18T01:23:44Z · doctor · commit e766831
+- FAIL: 17/19 checks passed. Failed: every number in the report matches a fresh recompute; the README results block is exactly what the report says
+
+## 2026-12-18T01:23:52Z · eval refused by the gate · commit e766831
+- FAIL [privacy] git status: nothing private waiting to be committed: notes.txt
+
+## 2026-12-18T01:23:59Z · doctor --pre · commit e766831
+- FAIL: 13/14 checks passed. Failed: every percentage in the docs traces to a script-written report or the run log
+
+## 2026-12-18T01:24:06Z · doctor · commit e766831
+- FAIL: 17/19 checks passed. Failed: every percentage in the docs traces to a script-written report or the run log; the README results block is exactly what the report says
+
+## 2026-12-18T01:25:54Z · doctor --pre · commit e766831
+- FAIL: 13/14 checks passed. Failed: no placeholders in the docs
+
+## 2026-12-18T01:25:58Z · doctor --pre · commit e766831
+- FAIL: 13/14 checks passed. Failed: no placeholders in the docs
+
+## 2026-12-18T01:26:08Z · doctor --pre · commit e766831
+- PASS: 14/14 checks passed
+
+## 2026-12-18T01:37:35Z · doctor --pre · commit e766831
+- PASS: 14/14 checks passed
+
+## 2026-12-18T01:37:47Z · doctor · commit e766831
+- PASS: 20/20 checks passed
+
+## 2026-12-18T01:37:48Z · doctor · commit e766831
+- PASS: 20/20 checks passed
+
+## 2026-12-18T01:38:08Z · doctor · commit e766831
+- FAIL: 19/20 checks passed. Failed: the reader's regression tests fail on the engine before its fixes (commit 8d0a524) and pass on this one
+
+## 2026-12-18T01:38:09Z · doctor · commit e766831
+- PASS: 20/20 checks passed
+
+## 2026-12-18T01:43:34Z · doctor · commit e766831
+- FAIL: 19/20 checks passed. Failed: every percentage in the docs traces to a script-written report or the run log
+
+## 2026-12-18T01:43:56Z · doctor · commit e766831
+- PASS: 20/20 checks passed
+
+## 2026-12-18T01:46:01Z · doctor · commit e766831
+- PASS: 20/20 checks passed
+

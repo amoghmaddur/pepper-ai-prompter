@@ -30,3 +30,18 @@ test("personalEmails: made-up fixtures pass, any other address is flagged", () =
   const someone = ["some", "one"].join("") + "@" + "university.edu";
   assert.deepEqual(G.personalEmails("contact " + someone), [someone]);
 });
+
+test("untracedPercents: a percentage must come from a report, unless its line says it is an input", () => {
+  const report = "Topic read correctly | 96.9% (62/64) | held-out 83.3%";
+  assert.deepEqual(G.untracedPercents("The topic reader was right on 96.9% of the main cases.", report), []);
+  assert.deepEqual(G.untracedPercents("Held-out accuracy was 83.3%.\nOverall it is 99.1% accurate.", report), [{ line: 2, value: "99.1%" }]);
+  assert.deepEqual(G.untracedPercents("Confidence and reason: 95%, picked before the run.", report), []);
+  assert.deepEqual(G.untracedPercents("Will it be right at least 85% of the time?", report), []);
+  assert.deepEqual(G.untracedPercents("v1.96.9% is not a match, and 6.9% is not 96.9%", report), [{ line: 1, value: "6.9%" }]);
+});
+
+test("untracedPercents: only a fenced block labelled deliberate-break may quote an invented number", () => {
+  const report = "Topic 96.9%";
+  const doc = ["```deliberate-break", "FAIL ... PITCH.md:3 97.5%", "```", "```text", "Topic 97.5%", "```", "Also 97.5% here."].join("\n");
+  assert.deepEqual(G.untracedPercents(doc, report), [{ line: 5, value: "97.5%" }, { line: 7, value: "97.5%" }]);
+});

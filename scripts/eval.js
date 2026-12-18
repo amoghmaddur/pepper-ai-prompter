@@ -2,11 +2,13 @@
 // Pepper's validation harness. Runs offline: no model, no internet, no key.
 //
 //   node scripts/eval.js          the ethics gate first (scripts/lib/gate.js); if it passes, compute every
-//                                 number, run the plausibility audit, then write reports/eval-latest.{json,md},
-//                                 a timestamped copy in output/, a RUN_LOG.md entry and the README results.
+//                                 number and run the plausibility audit. If that passes too, write
+//                                 reports/eval-latest.{json,md}, a timestamped copy in output/, a RUN_LOG.md
+//                                 entry and the README results. If it fails, only the output/ copy and a
+//                                 RUN_LOG.md entry are written, and the exit code is 1.
 //   node scripts/eval.js --print  compute and print only (nothing written, no gate)
 //
-// Every number comes from data/eval/cases.json (labels written by hand), data/eval/profile.json (a made-up
+// Every number comes from data/eval/cases.json (labels fixed before the harness ran, never produced by the code under test), data/eval/profile.json (a made-up
 // person), the code in pepper-extension/lib/core.js, the two earlier versions in data/baseline/, and, for the
 // live numbers, the newest recording in data/recorded/ (made by scripts/record-live.js).
 "use strict";
@@ -438,23 +440,30 @@ function main() {
     process.exit(2);
   }
   const rep = { meta: at, gate: gate.checks, ...compute() };
-  fs.mkdirSync(rel("reports"), { recursive: true });
   fs.mkdirSync(rel("output"), { recursive: true });
   const stamp = at.at.replace(/[-:]/g, "");
-  const files = ["reports/eval-latest.json", "reports/eval-latest.md", `output/eval-${stamp}.json`];
+  const copy = `output/eval-${stamp}.json`;
+  fs.writeFileSync(rel(copy), JSON.stringify(rep, null, 1) + "\n");
+  console.log("\nPlausibility audit\n" + rep.plausibility.map(c => `${c.ok ? "PASS" : "FAIL"}  ${c.name} (${c.detail})`).join("\n"));
+  // A failed plausibility audit publishes nothing: reports/ and the README keep the last good run.
+  if (!rep.plausibility.every(c => c.ok)) {
+    appendRunLog(`## ${at.at} · eval stopped by the plausibility audit · commit ${at.commit}\n` + rep.plausibility.filter(c => !c.ok).map(c => `- FAIL ${c.name}: ${c.detail}`).join("\n")
+      + `\n- Nothing published: reports/ and README.md were left as they were. The numbers are in ${copy} (gitignored), for diagnosis only.\n`);
+    console.error(`\nThe plausibility audit failed: treat these numbers as wrong. reports/ and README.md were not changed; the numbers are in ${copy} for diagnosis.`);
+    process.exit(1);
+  }
+  fs.mkdirSync(rel("reports"), { recursive: true });
+  const files = ["reports/eval-latest.json", "reports/eval-latest.md", copy];
   fs.writeFileSync(rel(files[0]), JSON.stringify(rep, null, 1) + "\n");
   fs.writeFileSync(rel(files[1]), reportMd(rep));
-  fs.writeFileSync(rel(files[2]), JSON.stringify(rep, null, 1) + "\n");
   const readme = fs.readFileSync(rel("README.md"), "utf8");
   if (/<!-- results:start -->[\s\S]*<!-- results:end -->/.test(readme)) {
     fs.writeFileSync(rel("README.md"), readme.replace(/<!-- results:start -->[\s\S]*<!-- results:end -->/, () => readmeBlock(rep)).replace(/<!-- example:start -->[\s\S]*<!-- example:end -->/, () => exampleBlock()));
     files.push("README.md (results and examples)");
   }
   appendRunLog(runLogEntry(rep, files));
-  console.log("\nPlausibility audit\n" + rep.plausibility.map(c => `${c.ok ? "PASS" : "FAIL"}  ${c.name} (${c.detail})`).join("\n"));
   console.log("\n" + readmeBlock(rep).split("\n").filter(l => !l.startsWith("<!--")).join("\n"));
   console.log("\nWrote " + files.join(", ") + " and a RUN_LOG.md entry.");
-  if (!rep.plausibility.every(c => c.ok)) { console.error("The plausibility audit failed: treat these numbers as wrong."); process.exit(1); }
 }
 
 if (require.main === module) main();

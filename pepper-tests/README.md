@@ -37,7 +37,7 @@ Screenshots land in `e2e/shots/`.
 
     PEPPER_BROWSER=brave node e2e/live-check.js
 
-Opens the real AI sites logged out and checks that Pepper appears, opens and inserts into the real box. It never presses send and empties the box afterwards. ChatGPT and Claude show bot checks to automated browsers, and Copilot asks logged-out visitors to sign in, so those need a person; see `docs/LIVE-TEST-PROTOCOL.md`.
+Opens the real AI sites logged out and checks that Pepper appears, opens and inserts into the real box. It never presses send and empties the box afterwards. ChatGPT and Claude show bot checks to automated browsers, and Copilot asks logged-out visitors to sign in, so those need a person; see `docs/archive/LIVE-TEST-PROTOCOL.md` (a v0.3-era manual protocol; its result cells were never filled in).
 
 ## Tools
 

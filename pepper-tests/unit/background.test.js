@@ -198,6 +198,26 @@ test("M8 an AI is on out of the box: Automatic uses the free AI (private, never 
   assert.deepEqual([back.ok, back.text, bg.fetchCalls.length], [true, "Back again", 1], "after the pause it is tried again");
 });
 
+test("The free AI connector keeps EMPTY apart from ERROR: an empty answer is a retryable miss, a refusal carries the service's status and message", async () => {
+  const bg = await freshBg();
+  // EMPTY: HTTP 200 with no text in it. Not an answer, and not a refusal either: Pepper writes the prompt itself
+  // and the free AI is asked again later.
+  bg.sandbox.__fetchImpl = async () => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: "  " } }] }) });
+  const empty = await bg.send({ type: "LLM", system: "s", user: "u" }, bg.fromExt);
+  assert.deepEqual([empty.ok, empty.error, empty.busy, !!empty.down, empty.via], [false, "The free AI sent back an empty answer.", true, false, "free"]);
+  // ERROR: a refusal (on 2026-12-17, HTTP 400 "Invalid model or alias"). The service's own status and message come
+  // back, and the free AI is marked down rather than asked again on every rewrite.
+  inWorker(bg, "freeUntil = 0");
+  bg.sandbox.__fetchImpl = async () => ({ ok: false, status: 400, json: async () => ({ error: { message: "Invalid model or alias" } }) });
+  const refused = await bg.send({ type: "LLM", system: "s", user: "u" }, bg.fromExt);
+  assert.deepEqual([refused.ok, refused.error, refused.status, refused.down, refused.busy], [false, "Invalid model or alias", 400, true, false]);
+  // A server error with no message is still an error, with its status, and is retryable.
+  inWorker(bg, "freeDownUntil = 0; freeUntil = 0");
+  bg.sandbox.__fetchImpl = async () => ({ ok: false, status: 502, json: async () => { throw new Error("not JSON"); } });
+  const bad = await bg.send({ type: "LLM", system: "s", user: "u" }, bg.fromExt);
+  assert.deepEqual([bad.ok, bad.error, bad.status, bad.busy, !!bad.down], [false, "HTTP 502", 502, true, false]);
+});
+
 test("Chrome's on-device AI comes first when this computer has it, and the free AI isn't called", async () => {
   const bg = await freshBg();
   const seen = [];

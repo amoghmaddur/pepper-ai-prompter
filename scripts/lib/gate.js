@@ -2,7 +2,9 @@
 // Privacy: no credentials, private files or personal email addresses in the repository or its history,
 // and .gitignore keeps private data and run output out. Honesty: the docs don't misstate the version, carry
 // no placeholders, the AI-instructions file and the human card are a matched pair, every command they name
-// exists, and every report was written by a script. If any check fails, the evaluation does not run.
+// exists, every report was written by a script, and every percentage in the docs traces to a report the
+// eval script wrote or to the run log, unless its line says it is an input (a confidence, a bar, a threshold).
+// If any check fails, the evaluation does not run.
 "use strict";
 const fs = require("fs"), path = require("path"), cp = require("child_process");
 const ROOT = path.resolve(__dirname, "../..");
@@ -79,6 +81,32 @@ function privacy() {
 }
 
 /* ---------------- honesty ---------------- */
+// A percentage in a document must be one a script wrote (any committed version of reports/eval-latest.md,
+// or RUN_LOG.md), unless its line labels it as an input: a confidence, a bar or threshold, a requirement.
+// The one other exception is a fenced block labelled deliberate-break, where a record of a break attempt
+// quotes the number it invented on purpose (HONEST_RUN.md).
+const PCT = /(?<![\w.])\d{1,3}(?:\.\d+)?%/g;
+const INPUT_LINE = /confiden|\bsure\b|\bbar\b|at least|threshold|\bneeds?\b|≥|≤|your-input|my input|picked before/i;
+function untracedPercents(docText, sourceText) {
+  const known = new Set(sourceText.match(PCT) || []), out = [];
+  let fence = null; // null outside a fenced block, else whether the block is a deliberate-break record
+  docText.split("\n").forEach((line, i) => {
+    const f = line.match(/^\s*(```|~~~)\s*([\w-]*)/);
+    if (f) { fence = fence === null ? f[2] === "deliberate-break" : null; return; }
+    if (fence === true || INPUT_LINE.test(line)) return;
+    for (const p of line.match(PCT) || []) if (!known.has(p)) out.push({ line: i + 1, value: p });
+  });
+  return out;
+}
+const SKIP_DOC = /^(CHANGELOG\.md|RUN_LOG\.md|reports\/|recipes\/|docs\/archive\/|pepper-extension\/|pepper-tests\/|dist\/)|node_modules/;
+function metricSources() {
+  let text = ["reports/eval-latest.md", "RUN_LOG.md"].filter(exists).map(read).join("\n");
+  try {
+    for (const h of git(["log", "--all", "--format=%h", "--", "reports/eval-latest.md"]).split("\n").filter(Boolean))
+      text += "\n" + git(["show", `${h}:reports/eval-latest.md`]);
+  } catch { /* no history yet */ }
+  return text;
+}
 const RECIPE = "recipes/pepper.recipe.md", CARD = "recipes/pepper.card.md";
 const RECIPE_SECTIONS = ["Executive summary", "Required reads", "Phase gates", "Primary stored tools", "Workflow", "Output contract", "Verification checks", "Logging rules", "Stop conditions"];
 const CARD_SECTIONS = ["Purpose", "What it can and can't verify", "Dependencies", "Commands", "What it produces", "Failure modes"];
@@ -97,7 +125,8 @@ function honesty() {
   const ph = [];
   for (const f of DOCS()) {
     const t = read(f);
-    t.split("\n").forEach((line, i) => { if (/\b(TODO|TBD|FIXME)\b|lorem ipsum|XX%|\[placeholder\]|<placeholder>/i.test(line)) ph.push(`${f}:${i + 1}`); });
+    // "ℹ todo 0" is the Node test runner's summary line in pasted output, not a placeholder.
+    t.split("\n").forEach((line, i) => { if (/\b(TODO|TBD|FIXME)\b|lorem ipsum|XX%|\[placeholder\]|<placeholder>/i.test(line) && !/^\s*ℹ todo \d+\s*$/.test(line)) ph.push(`${f}:${i + 1}`); });
   }
   out.push(check("no placeholders in the docs", !ph.length, ph.join(", ") || "none", "honesty"));
 
@@ -139,6 +168,16 @@ function honesty() {
   const bad = [...cases.chat, ...held.chat].filter(c => !c.kind || !c.domain || !Array.isArray(c.keep) || ![true, false, null].includes(c.ask)).map(c => c.id);
   const labelsOk = !bad.length && new Set(ids).size === ids.length;
   out.push(check("every known-answer case is labelled, ids unique", labelsOk, bad.length ? "unlabelled: " + bad.join(", ") : `${ids.length} cases`, "honesty"));
+
+  const sources = metricSources(), docs = DOCS().filter(f => !SKIP_DOC.test(f)).concat(["demo/index.html", "demo/case-study.html"].filter(exists));
+  const untraced = [];
+  let seen = 0;
+  for (const f of docs) {
+    const t = read(f); seen += (t.match(PCT) || []).length;
+    for (const u of untracedPercents(t, sources)) untraced.push(`${f}:${u.line} ${u.value}`);
+  }
+  out.push(check("every percentage in the docs traces to a script-written report or the run log", !untraced.length,
+    untraced.length ? "not found in any report or RUN_LOG.md, and not labelled as an input: " + untraced.join(", ") : `${seen} percentages in ${docs.length} docs`, "honesty"));
   return out;
 }
 
@@ -151,4 +190,4 @@ function format(checks) {
   return checks.map(c => `${c.ok ? "PASS" : "FAIL"}  [${c.kind}] ${c.name}${c.detail ? " (" + c.detail + ")" : ""}`).join("\n");
 }
 
-module.exports = { preRun, privacy, honesty, format, credentialsIn, personalEmails, ROOT, git };
+module.exports = { preRun, privacy, honesty, format, credentialsIn, personalEmails, untracedPercents, ROOT, git };

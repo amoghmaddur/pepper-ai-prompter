@@ -1,0 +1,12 @@
+{
+  "image": "node:22-bookworm-slim",
+  "setup": [],
+  "test": [
+    {
+      "cmd": "npm test",
+      "source": "README.md:55"
+    }
+  ],
+  "timeout_seconds": 600,
+  "network": "none"
+}

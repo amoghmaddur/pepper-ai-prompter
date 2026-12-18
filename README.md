@@ -78,10 +78,12 @@ npm run doctor
 What each command does:
 - `npm run doctor -- --pre` is the ethics gate on its own:
   - privacy: no credentials in the files or in git history, no personal email addresses, no private files, and `.gitignore` covers private data;
-  - honesty: the version is consistent, there are no placeholders, the AI-instructions file and human card match, every named command exists, every report was written by a script.
-- `npm run eval` runs the gate first and refuses to go on if any check fails. Then it computes every number from the records, runs a plausibility audit, writes `reports/eval-latest.md` and `.json`, updates the results and examples in this README, and appends to `RUN_LOG.md`.
-- `npm run doctor` runs the gate again, recomputes the latest report and checks this README against it.
+  - honesty: the version is consistent, there are no placeholders, the AI-instructions file and human card match, every named command exists, every report was written by a script, and every percentage in the docs traces to a script-written report or the run log (a confidence or a bar has to say so on its line).
+- `npm run eval` runs the gate first and refuses to go on if any check fails. Then it computes every number from the records and runs a plausibility audit. Only if the audit passes does it write `reports/eval-latest.md` and `.json` and update the results and examples in this README. Either way it appends to `RUN_LOG.md`.
+- `npm run doctor` runs the gate again, recomputes the latest report, checks that its plausibility audit passed, and checks this README against it. It also checks that the reader's regression tests still fail on the engine from before their fixes, so a test weakened until it passes on broken code fails the doctor.
 - `npm run verify` runs all four in order and stops at the first failure.
+- `npm run break` runs the deliberate break attempts in [`HONEST_RUN.md`](HONEST_RUN.md): inputs written to get past the checks. It prints what happened and changes nothing.
+- `node scripts/against.js 8d0a524 pepper-tests/unit/reader.test.js` runs one test file against the prompt engine as it was at an earlier commit, here the one before the reader fixes. It changes no file.
 
 #### Browser tests (optional)
 
@@ -108,8 +110,9 @@ These run in a real Chromium with the extension loaded, against mock copies of t
 
 **Known-answer cases.**
 - [`data/eval/cases.json`](data/eval/cases.json) has labelled chat requests, junk and prompt-injection attempts, follow-ups, searches, Ask AI selections, and two sets of sentences for the made-up-claim check (claims to catch, claims to leave alone).
-- [`data/eval/heldout.json`](data/eval/heldout.json) is a second set. I wrote it after the first computation and before any fix, and no fix was chosen from it.
-- I wrote each label as the answer I expect from the request. Where two answers are both fair, the case lists both and is marked arguable, and the report also gives the accuracy with those cases left out.
+- [`data/eval/heldout.json`](data/eval/heldout.json) is a second set, written after the first computation and before any fix. No fix was chosen from it.
+- Each label is the answer a person would expect from the request, fixed before the harness ran. Where two answers are both fair, the case lists both and is marked arguable, and the report also gives the accuracy with those cases left out.
+- The cases were drafted with Claude Code under my direction, the same tool that drafted the reader. That shared origin is a known risk (failure mode 4 in [the card](recipes/pepper.card.md)); the held-out set and the v0.5.2 baseline are there to expose it.
 
 **Both kinds of error.**
 - Topics: per-topic precision and recall.
@@ -121,6 +124,13 @@ These run in a real Chromium with the extension loaded, against mock copies of t
   - a positive control: v0.5.2, which sent the profile, must be caught.
 
 **Baseline comparison.** The same cases go through Pepper v0.5.2 and v0.6.0, copied from this repository's own history into [`data/baseline/`](data/baseline/) with their sha256 hashes. The live comparison adds a plain "improve this prompt" instruction on the same free AI.
+
+**Each check fails on the bug it targets.** A check that passes on broken code tests nothing, so each one was also run on the broken version:
+- The leak scan catches v0.5.2, which sent the profile, in 51 of 51 AI requests, and finds nothing in v0.6.0 or v0.7.0 (0 of 51 each, in the results below).
+- The reader's seven regression tests, one for each error the first run found, fail 7 of 7 on the engine before the fixes (commit `8d0a524`) and pass 7 of 7 after them (commit `99eb811`). `scripts/against.js` shows this, and `npm run doctor` repeats it on every run.
+- The doctor fails when a number in the report or a result in this README is edited by hand, or when a document claims a percentage no script produced. It passes again once the edit is undone.
+
+The outputs are pasted in [`HONEST_RUN.md`](HONEST_RUN.md).
 
 **Results.** Written by `npm run eval`. The full report, including every case Pepper got wrong, is [`reports/eval-latest.md`](reports/eval-latest.md).
 
@@ -150,8 +160,8 @@ These run in a real Chromium with the extension loaded, against mock copies of t
 
 **What these checks can't tell you:**
 - whether a rewrite gets a better answer from the AI;
-- how Pepper does on what real people type (the cases are mine);
-- how the free AI behaves on another day: on 2026-12-17 it refused every keyless request, so the live comparison couldn't be recorded (the refusals are saved in [`data/recorded/outage-2026-12-18.json`](data/recorded/outage-2026-12-18.json));
+- how Pepper does on what real people type (the cases were written for this harness);
+- how the free AI behaves on another day: on the evening of 2026-12-17, US Eastern (2026-12-18 in UTC, the date in the record), it refused every keyless request, so the live comparison couldn't be recorded (the refusals are saved in [`data/recorded/outage-2026-12-18.json`](data/recorded/outage-2026-12-18.json));
 - anything about Chrome's on-device AI, which the harness can't reach.
 
 ### 4. Why it's built this way (decisions and what I rejected)
@@ -169,7 +179,7 @@ These run in a real Chromium with the extension loaded, against mock copies of t
   - The free service is the part I can't control. It failed on the day I tried to record it. Pepper's own writer is always there, and "None" uses no AI at all.
 - **Pepper never presses send.** I rejected auto-send. A rewrite can misread you, so you see it first.
 - **A rule-based reader, not a model, for the first read.** It is instant, works offline, can be tested case by case, and can say why it read something the way it did. When an AI is available, the AI does the rewriting, with Pepper's reading as hints.
-- **Hand-labelled cases, not user data.** Pepper collects nothing, by design. The price is that the accuracy describes my cases, not real traffic (see failure mode 4 in [the card](recipes/pepper.card.md)).
+- **Labelled test cases, not user data.** Pepper collects nothing, by design. The price is that the accuracy describes these cases, not real traffic (see failure mode 4 in [the card](recipes/pepper.card.md)).
 
 ## Example
 
@@ -217,25 +227,27 @@ The walkthrough video and GIF in [`demo/media/`](demo/media/) were recorded with
 |---|---|
 | `pepper-extension/` | The extension: `lib/core.js` (the prompt engine and both checks), `background.js` (the only code that touches the network), `content.js` (the panel), the dashboard and the setup. |
 | `pepper-tests/` | Unit tests (`node --test`) and browser tests (Playwright, real Chromium, mock sites). |
-| `scripts/` | The harness: `eval.js`, `doctor.js`, `record-live.js`, `lib/gate.js`, `lib/metrics.js`, and their tests. |
+| `scripts/` | The harness: `eval.js`, `doctor.js`, `record-live.js`, `lib/gate.js`, `lib/metrics.js` and their tests; `break.js` (the break attempts) and `against.js` (runs a test against an older engine). |
 | `recipes/` | [The instructions for an AI agent](recipes/pepper.recipe.md) and [the card for a person](recipes/pepper.card.md). |
 | `data/` | The cases, the made-up test profile, the baselines and the recordings. `data/private/` is gitignored. |
-| `reports/` | The latest evaluation report, written by `scripts/eval.js`. |
+| `reports/` | The latest evaluation report, written by `scripts/eval.js`. It is an output, never an input: `npm run doctor` recomputes it from the records and fails if it differs. |
 | `output/` | A timestamped copy of every run (gitignored). |
-| `docs/`, `demo/` | Interview and live-test guides, the case study, and the playground on GitHub Pages. |
+| `docs/`, `demo/` | [The case study](docs/case-study.md), [the pull request's description](docs/pull-request.md), the playground on GitHub Pages (`demo/index.html`, with the case study as `demo/case-study.html`), and older planning drafts in `docs/archive/`. |
+| top level | The evidence: [`FRICTIONAL.md`](FRICTIONAL.md) (process log), [`PREDICTIONS.md`](PREDICTIONS.md), [`VERIFICATION.md`](VERIFICATION.md), [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md), [`ATTESTATION.md`](ATTESTATION.md), [`HONEST_RUN.md`](HONEST_RUN.md), [`RUN_LOG.md`](RUN_LOG.md), and `frictional-run.json` (the clean-machine run spec for the Frictional audit). |
 
 ## AI use
 
-I used Claude Code (Claude Opus 5.5) as a coding assistant on this project.
+The idea, the direction, the verification and the oversight are mine. I used Claude Code (Claude Opus 5.5) as a directed tool.
 
 What I did:
-- decided what Pepper should do and what it must never do;
-- wrote the predictions and the labelling rules;
-- set the checks every change had to pass;
-- reviewed the diffs and ran the tests and the extension;
-- decided what shipped and what was cut.
+- had the idea, and decided what Pepper should do and what it must never do;
+- found the problems that drove each version by using Pepper myself (vague rewrites, too many clicks, my own details leaking into prompts, API keys);
+- directed Claude Code through each change and set the checks every change had to pass;
+- gave each prediction its confidence before the harness existed;
+- stayed skeptical of what the tool reported, checked the results, and decided what shipped and what was cut;
+- sign the attestation. The tool does not certify its own work.
 
-What Claude Code did, on my instructions: drafted code, tests, harness scripts and documentation.
+What Claude Code did, under my direction: drafted the code, the tests, the harness scripts, the case files and first drafts of the documents, ran the checks, and reported what failed.
 
 Pepper itself calls an AI only as described in part 1, never with a key. The details, including what I accepted, changed and rejected, are in [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md) and [`FRICTIONAL.md`](FRICTIONAL.md).
 
