@@ -576,6 +576,42 @@ exit code: 0
 
 The list of real words behind the fix comes from `scripts/realwords.js`. It expanded the hunspell en_US dictionary (SCOWL) to 83407 word forms, found 1263 that the spelling fixer would have changed, and listed 1157 (the rest are covered by their stems, and nine are shorthand the fixer expands on purpose, such as "info"). Run again, it rewrote core.js byte for byte the same.
 
+### 2h. The doctor on the final code
+
+`npm run doctor` on commit `1884d09`, with nothing uncommitted, one second after the gate on its own (ATTESTATION.md, section 3). It runs the gate, recomputes the report from the records, and runs both regression checks.
+
+```text
+$ npm run doctor
+
+> pepper-ai-prompter@0.7.0 doctor
+> node scripts/doctor.js
+
+PASS  [privacy] no credentials in tracked files (95 text files scanned)
+PASS  [privacy] no personal email addresses in tracked files (only made-up fixtures and no-reply addresses)
+PASS  [privacy] no credentials anywhere in git history (23508 added lines scanned across all commits)
+PASS  [privacy] no private files tracked (.env, keys, transcripts, output/, data/private/) (none)
+PASS  [privacy] .gitignore keeps private data and run output out (node_modules/, output/, data/private/, .env*)
+PASS  [privacy] git status: nothing private waiting to be committed (0 untracked files, none private)
+PASS  [honesty] version matches across manifest, README and CHANGELOG (manifest 0.7.0)
+PASS  [honesty] no placeholders in the docs (none)
+PASS  [honesty] AI-instructions file and human card are a matched pair (9 recipe sections, 6 failure modes, changed together)
+PASS  [honesty] every command the docs name exists (npm scripts and script files all present)
+PASS  [honesty] every report was written by a script (1 report)
+PASS  [honesty] README results come from the eval script (the block between the results markers is written by scripts/eval.js)
+PASS  [honesty] every known-answer case is labelled, ids unique (103 cases)
+PASS  [honesty] every percentage in the docs traces to a script-written report or the run log (188 percentages in 12 docs)
+PASS  [honesty] the report was computed from the files as they are now (7 input files, sha256 match)
+PASS  [honesty] every number in the report matches a fresh recompute (identical)
+PASS  [honesty] the report's plausibility audit passed (6 of 6 checks passed)
+PASS  [honesty] the README results block is exactly what the report says (matches reports/eval-latest.json)
+PASS  [honesty] the README examples are what the current code writes (regenerated and identical)
+PASS  [honesty] the reader's regression tests fail on the engine before their fixes (commit 8d0a524) and pass on this one (7 of 7 fail before the fixes; 7 of 7 pass now)
+PASS  [honesty] the spelling and blank-input regression tests fail on the engine before their fixes (commit ac66e44) and pass on this one (7 of 7 fail before the fixes; 7 of 7 pass now)
+
+All 21 checks passed.
+exit code: 0
+```
+
 ## 3. Deliberate break attempts
 
 ### 3a. Against the gate and the doctor
