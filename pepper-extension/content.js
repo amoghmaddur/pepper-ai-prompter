@@ -939,7 +939,7 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
   const rewrite = (raw, ctx, lens) => startRewrite(raw, ctx, lens).final;
   async function runExpand() {
     const raw = $("raw").value.trim();
-    if (raw.length < 2) { $("raw").focus(); return; }
+    if (raw.length < 2 || !/[\p{L}\p{N}]/u.test(raw)) { $("raw").focus(); return; }
     const ctx = ctxWithPage();
     const lens = currentLens;
     setBusy(true); mood("think");
@@ -950,7 +950,7 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
   }
   $("go").onclick = runExpand;
   // Pointing at the button starts the AI early; the click picks up the same call.
-  $("go").addEventListener("mouseenter", () => { const raw = $("raw").value.trim(); if (raw.length >= 2 && canPrefetch()) startRewrite(raw, ctxWithPage(), currentLens); });
+  $("go").addEventListener("mouseenter", () => { const raw = $("raw").value.trim(); if (raw.length >= 2 && /[\p{L}\p{N}]/u.test(raw) && canPrefetch()) startRewrite(raw, ctxWithPage(), currentLens); });
 
   function setBusy(b) {
     $("compose").classList.toggle("busy", b);
@@ -1931,7 +1931,7 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
     const box = chipBox();
     if (improving || !box || !ready() || S.settings.enabled === false) return;
     const raw = textOf(box.el).trim();
-    if (raw.length < 2) { toast("Type what you want first, then I'll improve it."); return; }
+    if (raw.length < 2 || !/[\p{L}\p{N}]/u.test(raw)) { toast("Type what you want first, then I'll improve it."); return; }
     const run = ++improveRun;
     improving = true; chipState("busy"); mood("think");
     pickLearnedLens();
@@ -1953,7 +1953,7 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
     const box = chipBox();
     if (!box || !ready() || chipMode !== "idle" || !canPrefetch()) return;
     const raw = textOf(box.el).trim();
-    if (raw.length < 3 || C.collapse(raw) === C.collapse(improvedText)) return;
+    if (raw.length < 3 || !/[\p{L}\p{N}]/u.test(raw) || C.collapse(raw) === C.collapse(improvedText)) return;
     pickLearnedLens();
     startRewrite(raw, ctxNow(), currentLens, box.target);
   }

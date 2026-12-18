@@ -6,7 +6,9 @@
 //                                 reports/eval-latest.{json,md}, a timestamped copy in output/, a RUN_LOG.md
 //                                 entry and the README results. If it fails, only the output/ copy and a
 //                                 RUN_LOG.md entry are written, and the exit code is 1.
-//   node scripts/eval.js --print  compute and print only (nothing written, no gate)
+//
+// There is no way to compute the numbers without the gate and a RUN_LOG.md entry (an earlier --print option,
+// which did, was removed after an independent review).
 //
 // Every number comes from data/eval/cases.json (labels fixed before the harness ran, never produced by the code under test), data/eval/profile.json (a made-up
 // person), the code in pepper-extension/lib/core.js, the two earlier versions in data/baseline/, and, for the
@@ -268,12 +270,24 @@ function plausible(m, cases) {
   const badRates = rates.filter(([, v]) => v !== null && !(typeof v === "number" && v >= 0 && v <= 1));
   add("every rate is between 0 and 1 (or n/a)", !badRates.length, badRates.length ? badRates.map(r => r[0]).join(", ") : `${rates.length} rates`);
   const held = readJSON("data/eval/heldout.json");
-  add("case counts match the case files", m.topic.cases === cases.chat.length + cases.junk.length + cases.search.length && m.kind.cases === cases.chat.length + cases.followups.length
-    && m.heldout.cases === held.chat.length + held.search.length, `${m.topic.cases} topic, ${m.kind.cases} kind, ${m.heldout.cases} held-out`);
+  // The case files themselves: a case counted twice, or one with no label, would make every rate wrong.
+  const all = [...cases.chat, ...cases.junk, ...cases.followups, ...cases.search, ...held.chat, ...held.search];
+  const ids = all.map(c => c.id), dup = [...new Set(ids.filter((x, i) => !x || ids.indexOf(x) !== i))];
+  const unlabelled = [...cases.chat, ...held.chat].filter(c => !c.domain || !c.kind).concat([...cases.junk, ...cases.search, ...held.search].filter(c => !c.domain)).map(c => c.id);
+  add("every case is scored once: ids are unique across both case files, every case has its labels, and the counts match",
+    !dup.length && !unlabelled.length && m.topic.cases === cases.chat.length + cases.junk.length + cases.search.length
+    && m.kind.cases === cases.chat.length + cases.followups.length && m.heldout.cases === held.chat.length + held.search.length,
+    dup.length || unlabelled.length ? `duplicate or missing ids: ${dup.join(", ") || "none"}; unlabelled: ${unlabelled.join(", ") || "none"}` : `${ids.length} ids; ${m.topic.cases} topic, ${m.kind.cases} kind, ${m.heldout.cases} held-out`);
   const ctrl = Object.values(m.identity.negative_control_hits).reduce((a, b) => a + b, 0);
   add("negative control: with no profile, no identity detail is found anywhere", ctrl === 0, `${ctrl} hits`);
   add("positive control: v0.5.2, which sent the profile, is caught sending it", m.identity.versions["0.5.2"].sent_to_ai > 0, `${m.identity.versions["0.5.2"].sent_to_ai} of ${m.identity.cases}`);
-  add("all eight credential shapes were built and tried", m.secrets.positives === 8, `${m.secrets.positives}`);
+  const built = secretPositives().map(p => p[0]), listed = cases.secrets.positive_kinds || [];
+  const notBuilt = listed.filter(k => !built.includes(k)), notListed = built.filter(k => !listed.includes(k));
+  add("every credential kind the case file lists was built and tried, and no other", !notBuilt.length && !notListed.length && m.secrets.positives === listed.length,
+    notBuilt.length || notListed.length ? `not built: ${notBuilt.join(", ") || "none"}; not listed: ${notListed.join(", ") || "none"}` : `${listed.length} kinds`);
+  // An input outside what Pepper can work on is refused, never scored as a prompt.
+  const blank = ["", "   ", ".", "?!"].filter(t => !["chat", "search"].every(target => C.improveLocally(t, C.buildContext({}), { lens: "auto", target, unclear: "guess" }).empty));
+  add("a blank or symbol-only request is refused, not turned into a prompt", !blank.length, blank.length ? `not refused: ${blank.map(t => JSON.stringify(t)).join(", ")}` : "4 inputs, chat and search");
   if (m.live) {
     const calls = Object.values(m.live.conditions).reduce((a, k) => a + k.calls, 0);
     add("the recording is complete (three ways of asking per case)", calls > 0 && calls % 3 === 0 && !!m.live.finished, `${calls} calls${m.live.finished ? "" : ", unfinished"}`);
@@ -430,7 +444,6 @@ function meta() {
 }
 
 function main() {
-  if (process.argv.includes("--print")) { console.log(JSON.stringify(compute(), null, 1)); return; }
   const gate = G.preRun();
   console.log("Ethics gate\n" + G.format(gate.checks));
   const at = meta();

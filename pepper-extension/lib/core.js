@@ -636,6 +636,78 @@
         include: ["A direct answer first, in plain words", "Then the key ideas step by step, with a concrete example or analogy", s.level === "beginner" ? "No jargon: assume I'm new to this" : "Common misconceptions", "A two-line summary at the end"] }) }
   ];
 
+  // Real English words the spelling fixer leaves alone: every word in the hunspell en_US dictionary (SCOWL size 60,
+  // Copyright 2000-2015 Kevin Atkinson, permissive licence) that the fixer would otherwise have turned into a word
+  // it knows, like "print" into "point". Written by scripts/realwords.js; rerun it after changing the word lists above.
+  // real-words:start
+  const REAL_WORDS = new Set((
+    "abode abort abut advance advances algebraic algorithmic alignment allays alsop alter america americana analyses analysts anointment " +
+    "applicator apter articles aster averages baaing backspacing backtracking baker bakes baling balking band banking baring barking barnstorm " +
+    "basho basie basil basin basing basis basking bating batters baying bead beast beater beefy believer believes bengal beset besot bette " +
+    "bettor biking bitter black blackened blackjacking blake bland bossiness bossy braid brake bran branching brandi brando brandt brandy brant " +
+    "brash break bream bred breed brest brie brier bries broad brook budge budges built bulkiness bulky bumpiness burliness bushiness busyness " +
+    "butter buttery cain cakes calculable calculates calla caloric canter caparison capitation capstones cardie cardin careen carib carob carper " +
+    "carry carter carver cases casey caste cation causal cause caution caver cease ceding censer chair chan chance chang chanter chap chard " +
+    "charge charter chase chaster chatter cheapo cheat cheek cheep chick chin chlorides chock choking chuck circulate circulation clams clans " +
+    "claps clash clasp classy claus claws clean cleat clint clover coarse coast cocking codding codes codex cogitation coincident coins collage " +
+    "colleagues colleges collusion colorizes comer coming commuter compacter companion compares compassion compere compete compiler compiles " +
+    "complacent complain complainant complaisant complected completer completes completest complexes compliant complying compute computes " +
+    "conceit concision conclusive concussion condiment confession confidant confidante confidence confiders confiding confluent confusion coning " +
+    "continent contusion convection convent convention conversation convoking cooke cookeries cookie coolies cooling coons cooping cooties " +
+    "coping cording corer coring corking corns costumers couch county courser courses cove coven coves covet covey cower cowing coxing coyer " +
+    "crass crate crease creates cremate crete crook curly curse curvy databases deadlines dealt debut decal decker deference definitive " +
+    "defogging deign delirious derail derivation derivatives desert detain diary dicker differences differing difficulty diffidence diffident " +
+    "digitalis diner dinker dinned dishy docked docket doges doily doles domes donne donner dopes doses dotes doves dovetailed dovetails dozes " +
+    "draping drawl drawn drone dunner easter economic economical economies economist economize economizes edict edith education emery emil " +
+    "emulation engendering environmental equitation ergonomics errol event ever evert examples excepting exceptional excessive excl excretion " +
+    "execution exemption exercisers exorcise exorcises exorcisms exorcists expanses expansion expansive expedience expediences expediency expel " +
+    "expense experiences expertise explosive expresses expressive extensional extensive extrusion exudation faintness fallow fanlights fanny " +
+    "fatness faust feast fellow fewer fiance fight finale finances financier finer fines finial finny firs fishy fist fiver flack flak flank " +
+    "flash flesh flood format formulaic formulate found freer frees fried fright fronted frontenac frosh fully functional funky futures geek " +
+    "genera germane germany gide gill gilts girts glide goody governmental greed green greer greta grille groan groat grout guider guides guido " +
+    "guile guise gujarat haply hardy hared haring harpy headaches headphone headstones healthily heard heartache hearth heath hiding hieing " +
+    "hiking hind hindu hippy hiving hoard homemaker homer homes homey horse hose hostel houses housework hovel hubble humbler humbles humbly " +
+    "husbandry hyderabad hypotheses hypothesize hypothesizes ideals ides illustrating illustrative illustrator images imago imitation importance " +
+    "importing importune improves improvise incest includes india indiana indication infecting infest informational informative ingest " +
+    "initiation injecting injure inserting insetting insisting insomniac integrate interacting intercepting interjecting intersecting " +
+    "interviewee intestine intimation invent invert invitational invocation irritation issuer issues itinerant japaneses javanese kinda koran " +
+    "korea languages latter lave lean leann lear leary lease least leaven leaver leaves lefter lester levee lever lifer liszt litter littler " +
+    "logan logistic logistical logon loose loser louse lover loves lovey lurch lynch machinate machinery machines maine maker makes malathion " +
+    "manage manages mandy manger mangy manky manly marin marinades marinate marinates marked marker marsala marveling masada massage match mates " +
+    "mathis mats mealy meany medal meddle medicinal medicines melting messages metal meteorology meths meting middles mindy mined minuet minuses " +
+    "minutest modal mode modem moire moist monet monies monitory monkey mont monte mooney mooning moore mopey morels mores morse mosey motel " +
+    "moth mourning mouth move moves moxie muddle mulch munch muscles muscly muttony myths napes naves necessarily necessity needy newsy newts " +
+    "nigh noddles noes noodle noses notwork noyes numbed oaten occasional occlusion ocher odder oder offed officer offices older operating " +
+    "operation operational operatives operators opportunely opportunism opportunist option organizer organizes otter pace pacer pager paginating " +
+    "paine paints palace paler pamper panda pander panting papery parent parer parity parky parry parson pasha past paste patch patenting " +
+    "patents patty pauper pawn payer peace pearson peoples percussion percussive performances permissive peron personable personae personage " +
+    "personalty personas personnel persuasion pervasive pester phones phony photon physic physicals physicist physios piazza pictures pinch pint " +
+    "pith placer places plaice plank plano plant plate pleas police politer polity pone porky portability porter poser posher posit possibles " +
+    "possibly potability potter pouter practical practices practicum prescient presences preservation preset president prevent prices pricey " +
+    "prick prickling pride prime prince print printings prize proactive processional processor prods produce productively profess professions " +
+    "profs projector prone propel props prose prosper prosy protean protect provability prowess prows psephology punjab purposes quack qualify " +
+    "quirk rater ratter reach reactor realm reap receiver receives receptive recessive recife recite recommence recruited redact redactor redcap " +
+    "redder reedy refectory refinement reflector refractory regal regexp rejoinder rely remainder remap renal renter repay replay requirement " +
+    "rerunning resat reset resit resort resumes retort revilement rewrites rewritten rewrote ricer rices righto roomy roost routines routing " +
+    "routinize ruble rugby ruining ruler rules rusty sables sades safes sages salado sale salem sally salt salves samar samba sames sample sangs " +
+    "sates saucer sauces saucy saute saver saxes sayings scales scheduler schedules sciences scour scratching screeching scrimp scrip secs seep " +
+    "separable separates separative separator sequester shave shavings sheep sheet shift shirt shoat shocks shoot shore shorty shot shout sicko " +
+    "sift silty simile simpler simplex simply sine singe sings sites skeet sketchy skull slave sleek sleepy smart smell smite smocks smoothing " +
+    "smuggest snark snogs snort snuggest socks sole soles solon solver solves someones sons sooth sough soupy source spanglish spec speck spend " +
+    "spews spic spica spice spiky spiny spiry spite spoon sport squabs squads squat squaws staci stacy stale stales stalk stank star stare starr " +
+    "starvings stat statesmen statistic statistical stave steeps stems stets stews sticks stilt stitching stocky stole stony stops store stork " +
+    "storm stormy stoup strategic strep stretchering stretchier strews stuart stuck stud sturdy styles styli stylistics suave sucre suggestion " +
+    "suite summaries summarizes summery suppl supple surer surge surrey sweat swept swoon systemics tabla tail taken taker tale tales talky " +
+    "tames tami tank tapes tares tarty taste tatty taxis tech tench texes thames thebes thees theme therm thespis thick thong thrace thready " +
+    "threat thunks timer times timetables timex ting tipsy toady toasty toddy tokay tonic topi toxic tracer traces tracey traci tracie track " +
+    "tract tracy trade tradition trailing traipsing trance transaction transition transitional translates translocation transmute treachery " +
+    "tread trice tripe tropic truce turin tuxes twee tween twink tying types udder underhand understate understood universality untie updater " +
+    "updates usher valuation variation vega vegetation verses versos vireo vocation wadding waite wealthier websites wedging weeding weigh " +
+    "weighty weill weir weirdo welding welly wending were whale wheat whee wheres whiles whine whiting whole whore width wight wile witch withe " +
+    "wold wong word worse worthy wright wring writ writhe wrote wroth wrung wurst yeahs yearns yeas yeats yong"
+  ).split(" ").filter(Boolean));
+  // real-words:end
+
   let VOCAB = null;
   function vocab() {
     if (VOCAB) return VOCAB;
@@ -647,14 +719,14 @@
     return VOCAB;
   }
   const keepCase = (orig, w) => orig[0] === orig[0].toUpperCase() && orig[0] !== orig[0].toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w;
-  /** Fixes a misspelt word only when exactly one known word is that close. Names and odd words are left alone. */
+  /** Fixes a misspelt word only when exactly one known word is that close. Names, odd words and real English words are left alone. */
   function fixWord(w, known) {
     const lw = w.toLowerCase();
     if (Object.prototype.hasOwnProperty.call(SHORTHAND, lw)) return keepCase(w, SHORTHAND[lw]);
     const V = vocab();
-    if (lw.length < 4 || !/^[a-z]+$/.test(lw) || V.has(lw) || known.has(lw) || STOP.has(lw)) return w;
+    if (lw.length < 4 || !/^[a-z]+$/.test(lw) || V.has(lw) || REAL_WORDS.has(lw) || known.has(lw) || STOP.has(lw)) return w;
     const stems = [lw.replace(/(es|s)$/, ""), lw.replace(/ed$/, ""), lw.replace(/ed$/, "e"), lw.replace(/ing$/, ""), lw.replace(/ing$/, "e"), lw.replace(/(ly|er|ers)$/, "")];
-    if (stems.some(x => x !== lw && V.has(x))) return w;
+    if (stems.some(x => x !== lw && (V.has(x) || REAL_WORDS.has(x)))) return w;
     const max = lw.length >= 9 ? 2 : 1;
     let best = null, bestD = max + 1, tie = false;
     for (const v of V) {
@@ -850,6 +922,8 @@
     const o = opts || {};
     const lens = o.lens || "auto";
     const r = readInput(raw, ctx, o);
+    // Nothing typed is refused, never dressed up as a prompt.
+    if (!/[\p{L}\p{N}]/u.test(r.ask) && !r.material) return { prompt: "", domain: "general", understood: "", why: [], reading: r, empty: true };
     if (r.target === "search") return searchLocally(r);
     const fixed = r.fixes.length ? [`Fixed the spelling: ${r.fixes.slice(0, 4).join(", ")}`] : [];
     if (r.follow) return { prompt: r.follow, domain: "followup", understood: "A follow-up to the last answer on screen.", why: [...fixed, "Made the follow-up specific, so the AI knows exactly what to change"], reading: r };
@@ -1385,7 +1459,7 @@
   const PepperCore = {
     SCHEMA, PRODUCT, SITES, GENERIC_INPUT, QUESTIONS, SECTIONS, SECTION_PURPOSE, TIERS, LENSES, LENS_IDS, PROJECT_TYPES,
     ASSUMPTION_MARKER, FILE_BUDGET, TOTAL_BUDGET, FILE_PREAMBLE, MIN_RATINGS, RETAIN_DAYS, RETAIN_MAX,
-    ASSIST_WINDOW_MS, ASSIST_MIN_SIMILARITY, FACT_SYSTEM, secretIn, inventedClaims, dropInvented,
+    ASSIST_WINDOW_MS, ASSIST_MIN_SIMILARITY, FACT_SYSTEM, REAL_WORDS, secretIn, inventedClaims, dropInvented,
     siteForHost, tierFromAnswer, lensLabel, buildContext, personaFor, lengthTarget, primaryLanguage,
     fileBlocks, buildSystemPrompt, buildUserMessage, transformInstruction, buildTransformSystem, offlinePrompt, improveLocally, template, kindOf, domainOf, cleanText, DOMAINS, readInput, describeDetails, prefLines, searchLocally,
     buildAskSystem, buildAskUser, parseAsk, askLocally, buildSearchSystem,

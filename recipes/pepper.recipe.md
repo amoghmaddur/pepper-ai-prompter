@@ -33,17 +33,18 @@ Do not start a phase until the one before it has passed.
 | 0. Ethics gate | `npm run doctor -- --pre` | Every privacy and honesty check passes. | Stop and fix the FAIL lines. Nothing else may run; `scripts/eval.js` refuses on its own. |
 | 1. Unit tests | `npm test` | All tests pass. | Stop. Fix the code. If the test itself is wrong, explain why in `FRICTIONAL.md` before you change it. |
 | 2. Evaluation | `npm run eval` | The gate passes and the plausibility audit passes. | Treat every number as wrong until you find the cause. A failed audit publishes nothing: `reports/` and the README keep the last good run, and `RUN_LOG.md` records the failure. Copy nothing into documents. |
-| 3. Report check | `npm run doctor` | The report and the README results match a fresh recompute, the report's plausibility audit passed, and every reader regression test fails on the engine before its fix and passes on this one. | Run `npm run eval` again. Never edit a number by hand. If the regression check fails, find out whether a test was weakened or the engine regressed, and fix that. Never loosen a test to make it pass. |
+| 3. Report check | `npm run doctor` | The report and the README results match a fresh recompute, the report's plausibility audit passed, and every regression test (the reader's, and the spelling and blank-input ones) fails on the engine before its fix and passes on this one. | Run `npm run eval` again. Never edit a number by hand. If the regression check fails, find out whether a test was weakened or the engine regressed, and fix that. Never loosen a test to make it pass. |
 | 4. Browser tests, when the UI changed | `npm run test:browser` | All tests pass in a real Chromium. | Stop and fix. Never loosen a wait or an assertion to make a test pass. |
-| 5. Live recording, optional, needs the internet | `npm run record` | The recording finishes with three answers per case. | Keep the previous recording. Write the failure and its error into `FRICTIONAL.md`. |
+| 5. Live recording, optional, needs the internet | `npm run record` | The recording finishes with an answer for each of the three sets of instructions, for every case. (The plausibility audit checks only that it is marked finished and that its calls come in threes; read the file to see each case.) | Keep the previous recording. Write the failure and its error into `FRICTIONAL.md`. |
 
 ## Primary stored tools
 
 - `scripts/lib/gate.js` is the ethics gate.
   - Privacy: credentials in tracked files and in all of git history, personal email addresses, private file types, `.gitignore` and `git status`.
   - Honesty: version consistency, placeholders, this file and its card being a matched pair, every named command existing, every report having been written by a script, the README results block, the case labels, and every percentage in the docs tracing to a script-written report or `RUN_LOG.md` (a confidence or a bar must say so on its line).
-- `scripts/eval.js` computes every number from the records and runs the plausibility audit. It writes `reports/eval-latest.json`, `reports/eval-latest.md`, `output/eval-<time>.json`, the README results block and a `RUN_LOG.md` entry.
-- `scripts/doctor.js` runs the gate, then recomputes the latest report, compares it and checks that its plausibility audit passed. Last, it runs the reader's regression tests on the engine at commit `8d0a524`, before their fixes, where every one must fail, and on the current engine, where every one must pass.
+- `scripts/eval.js` computes every number from the records and runs the plausibility audit. It writes `reports/eval-latest.json`, `reports/eval-latest.md`, `output/eval-<time>.json`, the README results block and a `RUN_LOG.md` entry. It has no mode that computes without the gate or without logging.
+- `scripts/doctor.js` runs the gate, then recomputes the latest report, compares it and checks that its plausibility audit passed. Last, it runs two sets of regression tests on the engine before their fixes, where every test must fail, and on the current engine, where every test must pass: the reader's (`pepper-tests/unit/reader.test.js`, before commit `8d0a524`'s engine was fixed) and the spelling and blank-input ones (`pepper-tests/unit/realwords.test.js`, against commit `ac66e44`). Its `RUN_LOG.md` entry says when files other than the log had uncommitted changes.
+- `scripts/realwords.js <en_US.dic> <en_US.aff>` rebuilds the list of real English words the spelling fixer leaves alone, from the hunspell en_US dictionary (SCOWL). Rerun it whenever you change the engine's word lists.
 - `scripts/against.js` runs one test file against the prompt engine as it was at an earlier commit. It changes no file. Use it to show that a new regression test fails on the code before your fix.
 - `scripts/break.js` runs the deliberate break attempts and prints what happened. It changes nothing and is never used to choose a fix.
 - `scripts/record-live.js` records real answers from the free AI into `data/recorded/`: every request and every reply. With `--show <case>` it prints exactly what each set of instructions sends for one case, offline.
@@ -56,12 +57,13 @@ Do not start a phase until the one before it has passed.
 2. Run phases 0 and 1. If either fails, stop and report.
 3. Make the change, and keep it small. If it changes what Pepper writes or sends, first add a known-answer case to `data/eval/cases.json`. Never change `data/eval/heldout.json` to fit a fix. When you fix a bug, add a regression test, and show that it fails on the code before the fix with `node scripts/against.js <commit-before-the-fix> <test-file>`.
 4. Run phases 1 to 3, and phase 4 if the UI changed.
-5. Add a dated entry to `FRICTIONAL.md` with five things:
-   - what was tried;
+5. Add a dated entry to `FRICTIONAL.md` in the form under Log template. It has a title, the date and six fields:
+   - what was tried and expected;
    - what happened;
-   - what was decided;
-   - what the person did;
-   - what you did.
+   - what was done next;
+   - who contributed what (the person's decisions are theirs; say what you did);
+   - what is understood now and what is still open;
+   - the evidence, the commit and the next step.
 6. If the change touches the contract (files, commands, outputs or checks), update this file and the card in the same commit.
 7. Hand off with:
    - the commands you ran and their results;
@@ -101,10 +103,12 @@ Pepper writes, for a chat:
 
 For a search box, Pepper writes one short line.
 
-What Pepper never does:
-- It never adds who the person is (job, studies, employer, location, age) unless they typed it. If the AI writes a claim like that, `dropInvented` takes it out and shows it as an assumption.
-- It never sends text that looks like a credential, password, ID number or card number to the free AI (`secretIn`).
-- It never sends file text to the free AI.
+What Pepper does and doesn't do:
+- Pepper's own writer never adds who the person is (job, studies, employer, location, age), and no profile goes into an AI request. If an AI writes a claim like that in a sentence shape `dropInvented` knows, it is taken out and shown as an assumption. Other shapes get through: `npm run break` shows two.
+- Text that `secretIn` recognises as a credential, password, ID number or card number, in either message, is not sent to the free AI. Shapes it doesn't know get through: `npm run break` shows three.
+- File text is never sent to the free AI. File names are.
+- A blank request, or one with no letters or digits, is refused.
+- The spelling fixer leaves real English words alone (the dictionary list from `scripts/realwords.js`). A real word missing from that dictionary can still be changed.
 
 The harness writes:
 - `reports/eval-latest.json`: every number, plus the sha256 of every input;
@@ -113,20 +117,21 @@ The harness writes:
 - the README results block;
 - one `RUN_LOG.md` entry per run.
 
-Any number in any document comes from `reports/eval-latest.json`, or is labelled your-input, model-inference or missing.
+Any number in any document has one of the kinds in `ATTESTATION.md`'s boundary table: script-output (from `reports/eval-latest.json`, or a script's printed output pasted with its command), record, local-evidence, external-source, model-inference, your-input or missing. If it has none of these, take it out.
 
 ## Verification checks
 
 - `npm test` runs the extension's unit tests and the harness's own tests.
-- `npm run doctor` runs the privacy and honesty checks, then the report recompute, then the regression check: every test in `pepper-tests/unit/reader.test.js` must fail on the engine at commit `8d0a524` and pass on the current one.
-- `npm test` includes a check that the free AI connector keeps an empty answer (EMPTY) apart from a refusal (ERROR), and one that text shaped like a secret makes no network call at all.
+- `npm run doctor` runs the privacy and honesty checks, then the report recompute, then the two regression checks: every test in `pepper-tests/unit/reader.test.js` must fail on the engine at commit `8d0a524`, every test in `pepper-tests/unit/realwords.test.js` must fail on the engine at commit `ac66e44`, and all of them must pass on the current one.
+- `npm test` includes a check that the free AI connector keeps an empty answer (EMPTY) apart from a refusal (ERROR), and one that text shaped like a secret, in either message, makes no network call at all.
 - The plausibility audit inside `npm run eval` checks:
   - every rate is between 0 and 1;
-  - the case counts match the files;
+  - every case is scored once: ids are unique across both case files, every case has its labels, and the counts match;
   - negative control: with no profile, zero identity matches;
   - positive control: v0.5.2 is caught sending the profile;
-  - all credential shapes were tried;
-  - the recording is complete.
+  - every credential kind the case file lists was built and tried, and no other;
+  - a blank or symbol-only request is refused, not turned into a prompt;
+  - the recording is complete, when there is one.
 - `npm run test:browser` runs end-to-end tests in a real Chromium, with the extension loaded and mock AI sites.
 - The Frictional audit runs in `.github/workflows/frictional.yml`: a clean Linux machine installs and tests the project from the README.
 
@@ -142,7 +147,7 @@ Any number in any document comes from `reports/eval-latest.json`, or is labelled
 The scripts write `RUN_LOG.md` entries themselves. Never write one by hand. An entry looks like this:
 
 ```
-## <UTC time, e.g. 2026-12-18T00:57:29Z> · <eval | doctor | doctor --pre> · commit <short hash>
+## <UTC time, e.g. 2026-12-18T00:57:29Z> · <eval | doctor | doctor --pre> · commit <short hash>[ (with uncommitted changes)]
 - <PASS | FAIL>: <checks passed>/<checks run> checks passed[. Failed: <names of the failed checks>]
 ```
 

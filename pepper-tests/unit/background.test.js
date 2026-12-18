@@ -263,7 +263,7 @@ test("No key is ever kept: one left by an old version is deleted from storage an
   assert.match(src, /delete s\.pepper_settings;/, "settings aren't exported");
 });
 
-test("The privacy gate: text that looks like a key, password or card number never goes to the free AI; Chrome's AI may still read it", async () => {
+test("The privacy gate: text that looks like a key, password or card number, in either message, never goes to the free AI; Chrome's AI may still read it", async () => {
   const bg = await freshBg();
   bg.sandbox.__fetchImpl = freeOK("should not be used");
   const key = ["sk", "proj", "A1b2C3d4E5f6G7h8I9j0K1l2"].join("-"); // built at run time: no key-shaped string in the repo
@@ -272,6 +272,10 @@ test("The privacy gate: text that looks like a key, password or card number neve
     const r = await bg.send({ type: "LLM", system: "s", user }, bg.fromExt);
     assert.deepEqual([r.ok, r.error, r.secret, r.via], [false, "SECRET", what, "free"], user);
   }
+  // the system message carries the preferences you typed (tone, style, what to avoid), so it is checked too
+  inWorker(bg, "freeUntil = 0");
+  const pref = await bg.send({ type: "LLM", system: "Avoid: my password is hunter22", user: "write a poem" }, bg.fromExt);
+  assert.deepEqual([pref.ok, pref.error, pref.secret], [false, "SECRET", "a password"], "a secret in the system message");
   assert.equal(bg.fetchCalls.length, 0, "nothing was sent to the free AI");
   // a question about passwords is fine
   const ok = await bg.send({ type: "LLM", system: "s", user: "How do I make a strong password?" }, bg.fromExt);

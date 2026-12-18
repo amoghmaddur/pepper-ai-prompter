@@ -43,7 +43,7 @@ Then it rewrites the message so the AI understands exactly that, and puts it bac
 
 #### Requirements
 
-- Node.js 20 or newer, and Git. The tests and the validation harness need nothing else: no `npm install`, no model, no key, no internet.
+- Node.js 22 or newer (the test command relies on Node expanding `*.test.js` itself, which Node 20 doesn't do on Windows), and Git. The tests and the validation harness need nothing else: no `npm install`, no model, no key, no internet.
 - Chrome, Brave or Edge, to use the extension.
 - Only for the browser tests: one `npm install` and Playwright's Chromium (see below).
 

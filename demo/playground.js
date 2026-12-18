@@ -38,6 +38,10 @@
       $("wc").textContent = "0"; $("kind").textContent = ""; return;
     }
     const o = C.improveLocally(raw, ctx, { lens: "auto", target, unclear: "guess" });
+    if (o.empty) {
+      $("out").textContent = "Type a request in words: there's nothing to improve yet."; $("understood").textContent = ""; $("reading").innerHTML = ""; $("why").innerHTML = "";
+      $("wc").textContent = "0"; $("kind").textContent = ""; return;
+    }
     const r = o.reading;
     $("out").textContent = o.prompt;
     $("understood").textContent = o.understood || "";

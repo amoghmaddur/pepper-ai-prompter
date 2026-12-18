@@ -96,3 +96,6 @@ One entry per run of `npm run eval` (and of `npm run doctor`), appended by the s
 ## 2026-12-18T01:52:04Z · doctor · commit 1741e61
 - PASS: 20/20 checks passed
 
+## 2026-12-18T02:22:58Z · doctor --pre · commit ac66e44 (with uncommitted changes)
+- PASS: 14/14 checks passed
+

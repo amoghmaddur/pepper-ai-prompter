@@ -616,7 +616,8 @@ async function callLLM(system, user, maxTokens, budgetMs, localOnly) {
     if (b.error !== "NO_AI") last = { ...b, via: "chrome" };
   }
   if (provider !== "auto" || localOnly) return last || { ok: false, error: "NO_AI" };
-  const secret = C.secretIn(user);
+  // Both messages: the system message carries what you typed in your preferences (tone, style, what to avoid).
+  const secret = C.secretIn(user) || C.secretIn(system);
   if (secret) return { ok: false, error: "SECRET", secret, via: "free" };
   return callFree(system, user, deadline);
 }

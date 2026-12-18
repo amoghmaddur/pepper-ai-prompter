@@ -89,7 +89,7 @@ The harness also catches the bugs it was built for. Each of the reader's seven r
 ## Try it
 
 - **In the browser, nothing to install:** [the playground](https://amoghmaddur.github.io/pepper-ai-prompter/) runs the same `core.js` the extension ships, with no AI, and nothing typed leaves the page.
-- **From a fresh clone,** with Node.js 20 or newer and nothing else:
+- **From a fresh clone,** with Node.js 22 or newer and nothing else:
 
   ```sh
   git clone https://github.com/amoghmaddur/pepper-ai-prompter.git

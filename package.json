@@ -5,7 +5,7 @@
   "description": "Pepper, the personal AI prompter (a Chrome extension), and the harness that validates it.",
   "license": "MIT",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "test": "node --test pepper-tests/unit/*.test.js scripts/test/*.test.js",
