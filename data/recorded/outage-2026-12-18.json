@@ -1,0 +1,109 @@
+{
+ "about": "Evidence that the free AI refused every keyless request on 2026-12-17 (US Eastern evening; times below are UTC). Collected while trying to record live answers. Each attempt is what was sent and what the service answered; no request text is kept here beyond the model name. The models list (GET https://text.pollinations.ai/models) named one anonymous model, openai-fast, at the same time.",
+ "attempts": [
+  {
+   "what": "npm run record: case c01, pepper-0.7",
+   "endpoint": "https://text.pollinations.ai/openai",
+   "model": "openai-fast",
+   "at": "2026-12-18T00:36:56.381Z",
+   "status": 400,
+   "server_says": "Invalid model or alias: \"openai/gpt-6-luna:classic\". Must be a valid model name or alias."
+  },
+  {
+   "what": "npm run record: case c01, pepper-0.5.2",
+   "endpoint": "https://text.pollinations.ai/openai",
+   "model": "openai-fast",
+   "at": "2026-12-18T00:37:48.074Z",
+   "status": 400,
+   "server_says": "Invalid model or alias: \"openai/gpt-6-luna:classic\". Must be a valid model name or alias."
+  },
+  {
+   "what": "npm run record: case c01, plain",
+   "endpoint": "https://text.pollinations.ai/openai",
+   "model": "openai-fast",
+   "at": "2026-12-18T00:38:39.828Z",
+   "status": 400,
+   "server_says": "Invalid model or alias: \"openai/gpt-6-luna:classic\". Must be a valid model name or alias."
+  },
+  {
+   "what": "npm run record: case c02, pepper-0.7",
+   "endpoint": "https://text.pollinations.ai/openai",
+   "model": "openai-fast",
+   "at": "2026-12-18T00:39:31.070Z",
+   "status": 400,
+   "server_says": "Invalid model or alias: \"openai/gpt-6-luna:classic\". Must be a valid model name or alias."
+  },
+  {
+   "what": "npm run record: case c02, pepper-0.5.2",
+   "endpoint": "https://text.pollinations.ai/openai",
+   "model": "openai-fast",
+   "at": "2026-12-18T00:40:22.349Z",
+   "status": 400,
+   "server_says": "Invalid model or alias: \"openai/gpt-6-luna:classic\". Must be a valid model name or alias."
+  },
+  {
+   "what": "npm run record: case c02, plain",
+   "endpoint": "https://text.pollinations.ai/openai",
+   "model": "openai-fast",
+   "at": "2026-12-18T00:41:13.472Z",
+   "status": 400,
+   "server_says": "Invalid model or alias: \"openai/gpt-6-luna:classic\". Must be a valid model name or alias."
+  },
+  {
+   "what": "probe: openai-fast",
+   "endpoint": "https://text.pollinations.ai/openai",
+   "model": "openai-fast",
+   "at": "2026-12-18T00:42:46.613Z",
+   "status": 400,
+   "server_says": "Invalid model or alias: \"openai/gpt-6-luna:classic\". Must be a valid model name or alias."
+  },
+  {
+   "what": "probe: openai",
+   "endpoint": "https://text.pollinations.ai/openai",
+   "model": "openai",
+   "at": "2026-12-18T00:43:37.652Z",
+   "status": 400,
+   "server_says": "Invalid model or alias: \"openai/gpt-6-luna:classic\". Must be a valid model name or alias."
+  },
+  {
+   "what": "probe: (no model)",
+   "endpoint": "https://text.pollinations.ai/openai",
+   "model": null,
+   "at": "2026-12-18T00:44:29.035Z",
+   "status": 400,
+   "server_says": "Invalid model or alias: \"openai/gpt-6-luna:classic\". Must be a valid model name or alias."
+  },
+  {
+   "what": "probe: gpt-oss",
+   "endpoint": "https://text.pollinations.ai/openai",
+   "model": "gpt-oss",
+   "at": "2026-12-18T00:45:20.641Z",
+   "status": 400,
+   "server_says": "Invalid model or alias: \"openai/gpt-6-luna:classic\". Must be a valid model name or alias."
+  },
+  {
+   "what": "probe: GET legacy",
+   "endpoint": "GET https://text.pollinations.ai/<prompt>?model=openai",
+   "model": "openai",
+   "at": "2026-12-18T00:46:31.176Z",
+   "status": 400,
+   "server_says": "Invalid model or alias: \"openai/gpt-6-luna:classic\". Must be a valid model name or alias."
+  },
+  {
+   "what": "probe: POST legacy /",
+   "endpoint": "https://text.pollinations.ai/",
+   "model": "openai",
+   "at": "2026-12-18T00:47:22.285Z",
+   "status": 400,
+   "server_says": "Invalid model or alias: \"openai/gpt-6-luna:classic\". Must be a valid model name or alias."
+  },
+  {
+   "what": "probe: POST gen v1",
+   "endpoint": "https://gen.pollinations.ai/v1/chat/completions",
+   "model": "openai",
+   "at": null,
+   "status": 401,
+   "server_says": "{\"success\":false,\"error\":{\"message\":\"A valid API key is required. Get one at https://enter.pollinations.ai/keys, or buy one with USDC (x402) at https://enter.pollinations.ai/api/x402/keys. From a term"
+  }
+ ]
+}

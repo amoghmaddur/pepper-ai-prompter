@@ -1,0 +1,21 @@
+{
+  "about": "Earlier versions of Pepper's prompt engine, copied out of this repository's own history so the comparison runs from a fresh clone. Recreate either with the command shown and compare the sha256.",
+  "files": [
+    {
+      "file": "data/baseline/core-v0.5.2.js",
+      "version": "0.5.2",
+      "commit": "dcbb7e2",
+      "source": "pepper-extension/lib/core.js",
+      "command": "git show dcbb7e2:pepper-extension/lib/core.js",
+      "sha256": "2959de8857be7e51e4ecc16fd09c8a7b23d431e96a647f7d0792df8a88d73ce0"
+    },
+    {
+      "file": "data/baseline/core-v0.6.0.js",
+      "version": "0.6.0",
+      "commit": "e6f1701",
+      "source": "pepper-extension/lib/core.js",
+      "command": "git show e6f1701:pepper-extension/lib/core.js",
+      "sha256": "d6b2ce0dbfbd16fc5926457478fd7e9c8d96f1d874b7778bb8731f767de42f83"
+    }
+  ]
+}

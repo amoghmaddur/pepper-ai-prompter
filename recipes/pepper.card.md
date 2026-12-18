@@ -1,0 +1,66 @@
+# Pepper: card for a person running or reviewing it
+
+Contract version 1, 2026-12-17. This card and the AI instructions file, [pepper.recipe.md](pepper.recipe.md), describe the same contract and change in the same commit.
+
+## Purpose
+
+Pepper is a Chrome extension. It turns a rough message to an AI chat (ChatGPT, Claude, Gemini, Perplexity, Copilot), or a rough search, into a clear one. It works out what you meant, adds what the AI needs to answer it well, and puts the result back in the box. You still press send.
+
+This repository holds the extension and the harness that checks the claims I make about it.
+
+## What it can and can't verify
+
+What the harness can check, offline, from records in this repository:
+- whether Pepper reads the topic and the kind of request correctly on labelled cases, including held-out cases that no fix was tuned on;
+- whether it asks you only for things only you have;
+- whether your own words survive the rewrite;
+- whether who-you-are details reach the rewrite or the AI request, compared with v0.5.2 and v0.6.0;
+- whether the privacy check catches credential shapes, and how often it false-alarms;
+- whether the made-up-claim check catches claims you never typed, and how often it false-alarms;
+- the live numbers, recomputed from a saved recording.
+
+What it can't check:
+- **Whether a rewrite gets you a better answer.** That needs people rating real answers. The repository has no such data, and no number here claims it.
+- **What any real user typed.** The cases are written by hand, so the accuracy numbers describe these cases, not traffic.
+- **Whether the free AI behaves the same tomorrow.** It is a third-party service. Its only anonymous model was refusing every request on 2026-12-17 (see Failure modes).
+- **Chrome's on-device AI.** It isn't reachable from Node, so its answers are not in the recording.
+- **Claims that don't match the made-up-claim check's sentence shapes,** such as "with 5 years of experience" in the middle of a sentence.
+
+## Dependencies
+
+- Node.js 20 or newer. The harness and the unit tests need nothing else: no install, no model, no key, no internet.
+- Git, for the history scan in the ethics gate.
+- The browser tests only: `npm install --prefix pepper-tests`, then Chromium (Playwright's, or set `PEPPER_CHROME` to a Chromium binary).
+- The live recording only: internet access to `text.pollinations.ai`. It needs no key.
+
+## Commands
+
+Run every command from the repository root.
+
+```
+npm run doctor -- --pre   # the ethics gate alone: privacy and honesty. Nothing should run if this fails.
+npm test                  # the extension's unit tests and the harness's own tests. Offline.
+npm run eval              # gate, then every number, then the plausibility audit; writes reports/ and a RUN_LOG.md entry. Offline.
+npm run doctor            # gate, then recomputes the latest report and checks the README results match it.
+npm run verify            # all of the above, in order, stopping at the first failure.
+npm run test:browser      # end-to-end tests in a real Chromium with the extension loaded. Needs the Playwright install.
+npm run record            # real answers from the free AI, saved to data/recorded/. Needs the internet; about 25 minutes.
+```
+
+## What it produces
+
+- `reports/eval-latest.md`: the readable report. It has the gate output, the plausibility audit, every result, and every case Pepper got wrong.
+- `reports/eval-latest.json`: the same numbers, plus the sha256 of each input file. `npm run doctor` uses these to spot a stale or edited report.
+- `output/eval-<time>.json`: a copy per run. It is gitignored.
+- `README.md`: the results block, rewritten by `npm run eval` and checked by `npm run doctor`.
+- `RUN_LOG.md`: one entry per run, appended, never edited.
+- `data/recorded/live-<date>.json`: everything sent to and received from the free AI, written by `npm run record`.
+
+## Failure modes
+
+1. **Drift.** The code changes but the report doesn't. Each report stores the sha256 of `core.js`, both baselines, the case files and the recording. When any of them changes, `npm run doctor` fails until `npm run eval` runs again. The README results block is checked the same way.
+2. **Contract violation.** A rewrite says something about you that you never typed. For example, "I'm a graduate student" in a cover-letter prompt. Pepper never sends your profile to the AI. Even so, an AI can make a claim like that up. The made-up-claim check takes such sentences out and shows them as assumptions. It only knows certain sentence shapes. The harness measures what it catches and what it misses, with known-answer cases of both kinds.
+3. **The free AI goes away or changes.** The free AI is a third-party service, and it can change or stop without notice. On 2026-12-17, its only anonymous model refused every request, whatever model name was sent. Pepper falls back to its own writer and says so ("The free AI didn't answer, so I wrote it myself"); the browser tests check that path. The live recording can't be made while the service refuses.
+4. **Label error and shared assumptions.** I wrote the case labels myself, and the same person wrote the reader. Mistakes in how I read requests could therefore show up in both, and the accuracy would look better than it is. Arguable cases are marked, and the report also gives the accuracy with them left out. The held-out set was written before any fix. A second person labelling the cases would catch more than this does.
+5. **Tuning to the test.** Fixing the reader on the same cases that measure it inflates the number. Fixes are made only for errors seen in `cases.json`. `heldout.json` is never used to choose a fix; it shows whether a fix carries over.
+6. **Privacy false alarm or miss.** The privacy check can stop an ordinary request (false alarm) or let a real secret through (miss). Both rates are measured on known cases. A miss on a shape the check doesn't know about is possible and is not measured.

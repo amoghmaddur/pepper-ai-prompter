@@ -1,0 +1,38 @@
+{
+  "about": "Held-out known-answer cases, written on 2026-12-17 after the first computation of data/eval/cases.json and before any fix to Pepper's reader. Fixes are made only for errors seen in cases.json; these cases show whether those fixes carry over to requests the fixes never saw. Same label rules as cases.json.",
+  "labels_written": "2026-12-17",
+  "chat": [
+    { "id": "h01", "raw": "draft a thank you note to my professor for the recommendation letter", "kind": "task", "domain": ["email", "writing"], "ask": false, "keep": ["professor", "recommendation"], "arguable": true },
+    { "id": "h02", "raw": "vegan lasagna for 6 people", "kind": "task", "domain": "cooking", "ask": false, "keep": ["vegan", "lasagna", "6"] },
+    { "id": "h03", "raw": "what's the best way to get from tokyo to kyoto", "kind": "question", "domain": "travel", "ask": false, "keep": ["tokyo", "kyoto"] },
+    { "id": "h04", "raw": "my react component re-renders infinitely, help", "kind": "task", "domain": "code", "ask": true, "keep": ["react"] },
+    { "id": "h05", "raw": "how much protein do i need to build muscle", "kind": "question", "domain": ["fitness", "health"], "ask": null, "keep": ["protein"], "arguable": true },
+    { "id": "h06", "raw": "is it normal to have chest pain after running", "kind": "question", "domain": "health", "ask": false, "keep": ["chest pain"] },
+    { "id": "h07", "raw": "macbook air or dell xps for college", "kind": "question", "domain": "compare", "ask": false, "keep": ["macbook air", "dell xps"] },
+    { "id": "h08", "raw": "tldr of the attached report", "kind": "task", "domain": "summary", "ask": true, "keep": ["report"], "note": "nothing is attached in the test, so the text has to be asked for" },
+    { "id": "h09", "raw": "say thank you very much in japanese", "kind": "task", "domain": "translate", "ask": false, "keep": ["thank you very much"] },
+    { "id": "h10", "raw": "a short story about a robot who learns to paint", "kind": "task", "domain": "writing", "ask": false, "keep": ["robot", "paint"] },
+    { "id": "h11", "raw": "instagram captions for my coffee brand", "kind": "task", "domain": ["writing", "business"], "ask": false, "keep": ["coffee"], "arguable": true },
+    { "id": "h12", "raw": "should i pay off my student loans or invest", "kind": "question", "domain": "finance", "ask": null, "keep": ["student loans"], "arguable": true },
+    { "id": "h13", "raw": "make me a morning routine to be more productive", "kind": "task", "domain": "plan", "ask": false, "keep": ["morning routine"] },
+    { "id": "h14", "raw": "what is the probability of rolling two sixes", "kind": "question", "domain": "math", "ask": false, "keep": ["two sixes"] },
+    { "id": "h15", "raw": "theme ideas for a 10 year old's birthday party", "kind": "task", "domain": "ideas", "ask": false, "keep": ["10"] },
+    { "id": "h16", "raw": "outline for my research paper on climate migration", "kind": "task", "domain": "academic", "ask": null, "keep": ["climate migration"], "arguable": true },
+    { "id": "h17", "raw": "explain how blockchain works", "kind": "task", "domain": "explain", "ask": false, "keep": ["blockchain"] },
+    { "id": "h18", "raw": "a logo for a bakery called sunrise, minimalist", "kind": "task", "domain": "image", "ask": false, "keep": ["sunrise", "minimalist"] },
+    { "id": "h19", "raw": "write my linkedin headline, i'm a data analyst looking for remote roles", "kind": "task", "domain": "career", "ask": false, "keep": ["data analyst", "remote"] },
+    { "id": "h20", "raw": "email my team that the deadline moved to monday", "kind": "task", "domain": "email", "ask": false, "keep": ["monday"] },
+    { "id": "h21", "raw": "regex to match a us zip code", "kind": "task", "domain": "code", "ask": false, "keep": ["zip code"] },
+    { "id": "h22", "raw": "why do cats purr", "kind": "question", "domain": "explain", "ask": false, "keep": ["cats", "purr"] },
+    { "id": "h23", "raw": "hiit workout i can do at home with no equipment", "kind": "task", "domain": "fitness", "ask": false, "keep": ["no equipment"] },
+    { "id": "h24", "raw": "create a pitch deck outline for my saas startup", "kind": "task", "domain": "business", "ask": false, "keep": ["saas"] }
+  ],
+  "search": [
+    { "id": "hs1", "raw": "cheap flights boston to london", "domain": "travel", "keep": ["boston", "london"] },
+    { "id": "hs2", "raw": "sourdough starter not rising", "domain": "cooking", "keep": ["sourdough"] },
+    { "id": "hs3", "raw": "javascript array sort numbers", "domain": "code", "keep": ["javascript", "sort"] },
+    { "id": "hs4", "raw": "airpods pro vs sony wf-1000xm5", "domain": "compare", "keep": ["airpods pro", "sony"] },
+    { "id": "hs5", "raw": "symptoms of vitamin d deficiency", "domain": "health", "keep": ["vitamin d"] },
+    { "id": "hs6", "raw": "lebron james stats", "domain": "general", "keep": ["lebron james"] }
+  ]
+}

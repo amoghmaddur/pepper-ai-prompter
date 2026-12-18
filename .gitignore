@@ -8,3 +8,7 @@ _site/
 Thumbs.db
 desktop.ini
 dist/
+# private data and run output never go in the repository (checked by scripts/lib/gate.js)
+output/
+data/private/
+.env*

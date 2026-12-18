@@ -11,15 +11,18 @@ permissions:
 
 jobs:
   unit:
-    name: Unit tests
+    name: Unit tests, ethics gate and report check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the gate scans every commit for credentials
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - run: npm run doctor -- --pre
       - run: npm test
-        working-directory: pepper-tests
+      - run: npm run doctor
 
   browser:
     name: Browser checks (Chromium)

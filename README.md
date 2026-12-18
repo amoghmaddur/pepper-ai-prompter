@@ -1,96 +1,196 @@
-# Pepper — The Personal AI Prompter
+# Pepper: the personal AI prompter
 
-**A small companion for Chrome, Brave and Edge that floats on your screen. It turns a few rough words into a clear, six-part prompt built from what you've told it about yourself, fixes your writing on any page, keeps your resume, files, links and details one click away, and fills job applications. Everything stays in your browser. Pepper never sends anything for you.**
+Version 0.7.0 · a Chrome, Brave and Edge extension (Manifest V3) · MIT licence · no API keys, no server
 
 [![Tests](https://github.com/amoghmaddur/pepper-ai-prompter/actions/workflows/tests.yml/badge.svg)](https://github.com/amoghmaddur/pepper-ai-prompter/actions/workflows/tests.yml)
-![Manifest V3](https://img.shields.io/badge/Chrome%20%C2%B7%20Brave%20%C2%B7%20Edge-Manifest%20V3-2E6B4A)
-![No server](https://img.shields.io/badge/backend-none-B5395F)
-![Version](https://img.shields.io/badge/version-0.4.0-2E6B4A)
+[![Frictional audit](https://github.com/amoghmaddur/pepper-ai-prompter/actions/workflows/frictional.yml/badge.svg)](https://github.com/amoghmaddur/pepper-ai-prompter/actions/workflows/frictional.yml)
 
-### [▶ Try the prompt engine in your browser](https://amoghmaddur.github.io/pepper-ai-prompter/) · [What's new](CHANGELOG.md)
+## Why do you believe it?
 
-![Typing a rough, misspelt prompt in ChatGPT, clicking Pepper's Improve button and getting a chef's full recipe brief, then Pepper filling a job application](demo/media/pepper-demo.gif)
+This README answers that question in four parts. It says what Pepper is, how to run it from a fresh clone, how I checked it (results included, each with the command that reproduces it), and why I built it this way. The numbers in part 3 are written by a script, not by hand. `npm run doctor` fails if anyone edits them.
 
-<sub>Recorded with Playwright driving the real extension in Brave, on local mock pages. [Full 2-minute walkthrough (MP4)](demo/media/pepper-demo.mp4).</sub>
+### 1. What it is (overview)
 
-<table>
-<tr>
-<td width="25%"><img src="demo/media/v04-panel-write.png" alt="Write: a six-part prompt on ChatGPT"></td>
-<td width="25%"><img src="demo/media/v04-panel-fix.png" alt="Fix: selected text corrected offline"></td>
-<td width="25%"><img src="demo/media/v04-panel-pocket.png" alt="Pocket: details, resume, templates and links"></td>
-<td width="25%"><img src="demo/media/v04-panel-fill.png" alt="Fill: a job application's fields recognized"></td>
-</tr>
-<tr>
-<td><b>Write.</b> A six-part prompt from your profile, in the AI's own box. Starts on the approach that fits how you think.</td>
-<td><b>Fix.</b> Select text anywhere. Spelling and spacing fixed offline; improve, shorten or get similar ideas with your model.</td>
-<td><b>Pocket.</b> Resume, files, links, templates and your details. Drag files onto any upload field.</td>
-<td><b>Fill.</b> Job forms filled from your details in one click. Only empty fields, never submitted.</td>
-</tr>
-</table>
+Pepper is a browser extension for people who talk to AI chats.
 
-## Install
+**What it does in a chat box.** You type a rough message into ChatGPT, Claude, Gemini, Perplexity or Copilot, then click Improve. Pepper reads what you typed:
+- what kind of request it is (a task, a question, a follow-up or a search);
+- what it's about;
+- which details you gave;
+- what only you could add.
 
-1. Download **`pepper-v0.4.0.zip`** from [Releases](https://github.com/amoghmaddur/pepper-ai-prompter/releases) and unzip it, or build it yourself with `node pepper-tests/tools/package.js`.
-2. Open `chrome://extensions` (`brave://extensions`, `edge://extensions`) and turn on **Developer mode**.
-3. Click **Load unpacked** and pick the unzipped **`pepper-v0.4.0`** folder, the one with `manifest.json` directly inside.
+Then it rewrites the message so the AI understands exactly that, and puts it back in the box. You still press send. In a site's search box, Pepper does the same for a search.
 
-> **"Manifest file is missing or unreadable"?** You picked a folder one level too high, such as the repository itself. Choose `pepper-v0.4.0` (or, in the repository, `pepper-extension`).
+**The problem it solves.** I built it because my own prompts were vague, and fixing them by hand every time was slow. The earlier versions taught me a second problem: Pepper itself was putting my job and my degree into prompts that had nothing to do with them. So the rule since 0.6 is that **Pepper writes from what you want, never from who you are.** In 0.7 it also checks the AI's rewrite for claims about you that you never typed, and takes them out.
 
-Pepper's setup opens: about two minutes, one question per screen. Its features unlock when you finish.
+**Who writes the rewrite.** Three writers, in this order, and Pepper tells you which one wrote each prompt:
+1. Chrome's on-device AI, when the computer has it. Nothing leaves the machine.
+2. A free AI service that needs no key (`text.pollinations.ai`). Text that looks like a password, key, card or ID number is never sent to it, and neither is file text.
+3. Pepper's own rule-based writer, which needs no AI at all. Choose "None" in settings and Pepper uses only this.
 
-## What it does
+**What else is in the extension:**
+- a writing helper that fixes selected text on any page;
+- Ask AI, which explains a selection and suggests questions to ask next;
+- a Pocket for files, links and your details;
+- a form filler for job applications that never submits.
 
-- **Setup that shapes everything.** What to call you, what you do, which AI sites you use (in order), what you use AI for, how you like answers, your tone, when you do your best work, where Pepper floats, and which features you want, each with a preview.
-- **It leans the way you think.** "Walk me through it" starts prompts on Clarify, "Get to the point" on Leaner. Your first-pick AI is where prompts from other pages go. Once you've rated 5 replies, Pepper starts on your best-rated approach and tells you why.
-- **Floats where you want.** Only on the five AI sites, or everywhere (your browser asks once). Alt+Shift+P, the toolbar button or the right-click menu calls it on any page. Hide it on any site.
-- **A character, not a button.** The peppercorn blinks, follows your pointer, smiles when something worked, and goes wherever you drag it.
-- **Write anywhere, send to your AI.** On ChatGPT, Claude, Gemini, Perplexity or Copilot, Insert puts the prompt in the box. On any other page, Pepper opens your AI with the prompt in the box, optionally with the page as source material. You press send.
-- **Assumptions held back.** With your own model key, anything the model guessed about you is listed separately and stays out of the prompt until you confirm it.
-- **Focus nudges.** An optional notification when your best hours start, with your goal and your AI one click away.
+**What it is not:**
+- It doesn't send messages for you.
+- It doesn't collect anything: there is no server, and everything is stored in your browser. See [PRIVACY.md](pepper-extension/PRIVACY.md).
+- It has no measured effect on how good the AI's answers are. Nothing here claims one.
 
-## Built with care
+### 2. How to run it
 
-- **Your data stays here.** Everything lives in `chrome.storage.local`. No Pepper server, account or analytics. Every-site access and notifications are *optional* permissions, requested only when you turn those on.
-- **Never acts for you.** Pepper never presses send, never submits a form, fills only empty fields, and refuses to store or fill passwords, card numbers and ID numbers.
-- **Injection-resistant.** File and page text travel as labelled data blocks, never as instructions, and fake closing tags are defused, so "ignore previous instructions" in a resume can't change the prompt's Role.
-- **Secrets kept apart.** Your API key and file contents live in a database only Pepper's own pages and worker can open, not in storage that code on web pages can reach. Autofill ignores fields a page hides from view.
-- **Pages can't steer it.** The panel lives in a closed shadow root. Web pages may only make a short whitelist of writes (links and text to the Pocket, history where you allowed learning); prompt hand-offs can only be claimed by the tab Pepper opened, on the right site.
-- **No lost writes.** Every list write goes through one serialized queue in the service worker; a control test shows the same race losing records without it.
-- **Consent per site, off by default.** Learning records only on AI sites you turn it on for, and turning it off mid-reply discards the pending record.
+#### Requirements
 
-## Tested
+- Node.js 20 or newer, and Git. The tests and the validation harness need nothing else: no `npm install`, no model, no key, no internet.
+- Chrome, Brave or Edge, to use the extension.
+- Only for the browser tests: one `npm install` and Playwright's Chromium (see below).
 
-| | What | Result |
-|---|---|---|
-| Unit | 138 tests: prompt engine, autofill matching, quick fixes, reminders, the Pocket, onboarding rules, the real worker in a fake Chrome with racing storage, page wiring, the privacy notice, the package | **138 / 138** |
-| Browser | 36 checks with the extension loaded: onboarding, every tool, insert without sending, hand-offs, drag and attach, form filling (and never filling hidden fields), keyboard use, consent gates, closed shadow root, data controls | **36 / 36 in Chromium 153, Brave 157 and Edge 154** |
-| Live sites | Logged out, 2026-11-22: Pepper appears, opens and inserts into the real box, nothing sent | **Gemini ✓, Perplexity ✓**. ChatGPT and Claude show bot checks to automated browsers; Copilot asks for sign-in |
+#### Install and test from a fresh clone
 
-```bash
-cd pepper-tests
-npm test                                   # unit tests, no install needed
-npm install && npx playwright install chromium
-npm run test:browser                       # PEPPER_BROWSER=brave or msedge to switch
-node e2e/live-check.js                     # the real sites, logged out; never sends
+```sh
+git clone https://github.com/amoghmaddur/pepper-ai-prompter.git
+cd pepper-ai-prompter
+npm test
 ```
 
-## Repository layout
+`npm test` runs the extension's unit tests and the harness's own tests, offline. The AI's answers are mocked.
 
-| Path | What's there |
+#### Usage: load the extension
+
+1. Open `chrome://extensions` (Brave: `brave://extensions`; Edge: `edge://extensions`).
+2. Turn on Developer mode.
+3. Click **Load unpacked** and choose the `pepper-extension` folder.
+4. Pepper opens its short setup. Then go to chatgpt.com (or Claude, Gemini, Perplexity or Copilot), type a rough message and click **Improve** next to the box, or the peppercorn.
+
+Pepper works with no AI at all ("None"). In "Automatic", the default, it uses Chrome's on-device AI when the browser offers it, and otherwise the free AI.
+
+#### Run the checks
+
+```sh
+npm run doctor -- --pre
+npm test
+npm run eval
+npm run doctor
+```
+
+What each command does:
+- `npm run doctor -- --pre` is the ethics gate on its own:
+  - privacy: no credentials in the files or in git history, no personal email addresses, no private files, and `.gitignore` covers private data;
+  - honesty: the version is consistent, there are no placeholders, the AI-instructions file and human card match, every named command exists, every report was written by a script.
+- `npm run eval` runs the gate first and refuses to go on if any check fails. Then it computes every number from the records, runs a plausibility audit, writes `reports/eval-latest.md` and `.json`, updates the results and examples in this README, and appends to `RUN_LOG.md`.
+- `npm run doctor` runs the gate again, recomputes the latest report and checks this README against it.
+- `npm run verify` runs all four in order and stops at the first failure.
+
+#### Browser tests (optional)
+
+```sh
+cd pepper-tests
+npm install
+npx playwright install chromium
+npm run test:browser
+```
+
+These run in a real Chromium with the extension loaded, against mock copies of the AI sites, with the AI mocked.
+
+#### What needs a model or the internet
+
+| Step | Needs a model? | Needs the internet? |
+|---|---|---|
+| `npm test` | No: AI answers are mocked | No |
+| `npm run doctor`, `npm run eval` | No: the live numbers come from a saved recording | No |
+| `npm run test:browser` | No: the AI is mocked | Only for the one-time `npm install` and Chromium download |
+| `npm run record` | Yes: the free AI at text.pollinations.ai (no key) | Yes |
+| Using the extension | Optional: Chrome's on-device AI or the free AI; "None" uses neither | Only for the free AI |
+
+### 3. How I validated it (tests and verification)
+
+**Known-answer cases.**
+- [`data/eval/cases.json`](data/eval/cases.json) has labelled chat requests, junk and prompt-injection attempts, follow-ups, searches, Ask AI selections, and two sets of sentences for the made-up-claim check (claims to catch, claims to leave alone).
+- [`data/eval/heldout.json`](data/eval/heldout.json) is a second set. I wrote it after the first computation and before any fix, and no fix was chosen from it.
+- I wrote each label as the answer I expect from the request. Where two answers are both fair, the case lists both and is marked arguable, and the report also gives the accuracy with those cases left out.
+
+**Both kinds of error.**
+- Topics: per-topic precision and recall.
+- Asking: asking you when it shouldn't, and not asking when it should.
+- The privacy check: misses, and false alarms on ordinary requests.
+- The made-up-claim check: misses, and false alarms.
+- The identity scan has two controls:
+  - a negative control: with no profile, nothing may match;
+  - a positive control: v0.5.2, which sent the profile, must be caught.
+
+**Baseline comparison.** The same cases go through Pepper v0.5.2 and v0.6.0, copied from this repository's own history into [`data/baseline/`](data/baseline/) with their sha256 hashes. The live comparison adds a plain "improve this prompt" instruction on the same free AI.
+
+**Results.** Written by `npm run eval`. The full report, including every case Pepper got wrong, is [`reports/eval-latest.md`](reports/eval-latest.md).
+
+<!-- results:start -->
+<!-- results:end -->
+
+**Reproduce every number:** run `npm run eval`, offline, then `npm run doctor`, which recomputes it all. [`ATTESTATION.md`](ATTESTATION.md) has the boundary table. It says, for every number, which record and script it comes from, and whether it is a record, a script output, my input, a model's output or missing.
+
+**The deliberate break attempts, the plausibility audit and the pasted terminal output** are in [`HONEST_RUN.md`](HONEST_RUN.md). My predictions, made before the harness existed, and how they turned out are in [`PREDICTIONS.md`](PREDICTIONS.md).
+
+**What these checks can't tell you:**
+- whether a rewrite gets a better answer from the AI;
+- how Pepper does on what real people type (the cases are mine);
+- how the free AI behaves on another day: on 2026-12-17 it refused every keyless request, so the live comparison couldn't be recorded (the refusals are saved in [`data/recorded/outage-2026-12-18.json`](data/recorded/outage-2026-12-18.json));
+- anything about Chrome's on-device AI, which the harness can't reach.
+
+### 4. Why it's built this way (decisions and what I rejected)
+
+- **No API keys.** Versions 0.4 to 0.6 asked for an OpenAI, Anthropic or Gemini key.
+  - I rejected that because a key stored in a browser extension is a liability to the person who pastes it in, and the course this was built for forbids keys.
+  - 0.7 deletes old keys on update, and a test checks that no code anywhere in the repository reads an `*_API_KEY` variable.
+- **Who you are is never sent.** v0.5.2 sent the whole profile with every request and trusted the AI to use only what fit.
+  - It didn't. My degree and "software engineer" turned up in prompts that had nothing to do with them.
+  - I rejected "use only what's relevant" instructions as the safeguard. Now nothing about who you are goes in. A check after the AI catches claims it makes up anyway.
+- **On-device first, then a keyless free service, then Pepper's own writer.**
+  - `claude -p` isn't possible, because a browser extension can't run a command-line program.
+  - Ollama would need every user to install it and allow the extension's origin. I couldn't test it on the machine this was built on, so it is "not implemented yet" rather than shipped untested.
+  - My own server would put people's prompts on a machine I control, which I rejected.
+  - The free service is the part I can't control. It failed on the day I tried to record it. Pepper's own writer is always there, and "None" uses no AI at all.
+- **Pepper never presses send.** I rejected auto-send. A rewrite can misread you, so you see it first.
+- **A rule-based reader, not a model, for the first read.** It is instant, works offline, can be tested case by case, and can say why it read something the way it did. When an AI is available, the AI does the rewriting, with Pepper's reading as hints.
+- **Hand-labelled cases, not user data.** Pepper collects nothing, by design. The price is that the accuracy describes my cases, not real traffic (see failure mode 4 in [the card](recipes/pepper.card.md)).
+
+## Example
+
+Pepper's own writer (no AI), from the current code. `npm run eval` regenerates this block and `npm run doctor` checks it.
+
+<!-- example:start -->
+<!-- example:end -->
+
+The walkthrough video and GIF in [`demo/media/`](demo/media/) were recorded with v0.5.1. The panel has changed since.
+
+## Project layout
+
+| Folder | What's in it |
 |---|---|
-| [`pepper-extension/`](pepper-extension) | The extension: `manifest.json`, `background.js`, `content.js` (the floating companion), `lib/core.js` (prompt engine), `lib/assist.js` (autofill, fixes, reminders, Pocket), the onboarding, dashboard and popup pages, and the [privacy notice](pepper-extension/PRIVACY.md) |
-| [`pepper-tests/`](pepper-tests) | Unit and browser tests, mock sites, the live check, and tools to build the package and the privacy page |
-| [`demo/`](demo) | The [web playground](https://amoghmaddur.github.io/pepper-ai-prompter/) that runs the real prompt engine, and the walkthrough video |
-| [`docs/`](docs) | Live-site test protocol, interview guide, and the v0.3 report |
+| `pepper-extension/` | The extension: `lib/core.js` (the prompt engine and both checks), `background.js` (the only code that touches the network), `content.js` (the panel), the dashboard and the setup. |
+| `pepper-tests/` | Unit tests (`node --test`) and browser tests (Playwright, real Chromium, mock sites). |
+| `scripts/` | The harness: `eval.js`, `doctor.js`, `record-live.js`, `lib/gate.js`, `lib/metrics.js`, and their tests. |
+| `recipes/` | [The instructions for an AI agent](recipes/pepper.recipe.md) and [the card for a person](recipes/pepper.card.md). |
+| `data/` | The cases, the made-up test profile, the baselines and the recordings. `data/private/` is gitignored. |
+| `reports/` | The latest evaluation report, written by `scripts/eval.js`. |
+| `output/` | A timestamped copy of every run (gitignored). |
+| `docs/`, `demo/` | Interview and live-test guides, the case study, and the playground on GitHub Pages. |
 
-## Honest limits
+## AI use
 
-- AI sites redesign often. Gemini and Perplexity were checked live; ChatGPT and Claude were checked on faithful mock pages, because they block automated browsers. Please try them in your own browser.
-- Microsoft Edge blocks all extensions on Copilot by design; Copilot works in Chrome and Brave.
-- PDF text isn't read (Word files are); paste a PDF's text into its Pocket entry if prompts should use it.
-- Text you type into Pepper's panel on a website can be seen by that site's own scripts, like anything typed on the page.
-- Branded Google Chrome can't be driven by test automation with an extension loaded, so the automated runs use Chromium, the open-source build Chrome is made from.
+I used Claude Code (Claude Opus 5.5) as a coding assistant on this project.
 
----
+What I did:
+- decided what Pepper should do and what it must never do;
+- wrote the predictions and the labelling rules;
+- set the checks every change had to pass;
+- reviewed the diffs and ran the tests and the extension;
+- decided what shipped and what was cut.
 
-Built by **Amogh Maddur**.
+What Claude Code did, on my instructions: drafted code, tests, harness scripts and documentation.
+
+Pepper itself calls an AI only as described in part 1, never with a key. The details, including what I accepted, changed and rejected, are in [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md) and [`FRICTIONAL.md`](FRICTIONAL.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
