@@ -317,6 +317,120 @@ All 20 checks passed.
 exit code: 0
 ```
 
+### 2f. The model-backed step: what the model is given, and what came back
+
+`node scripts/record-live.js --show <case>` (also `npm run record -- --show <case>`) prints exactly what each set of instructions sends to the free AI for one case, without sending anything. This is case c01 under Pepper 0.7's instructions, in full:
+
+```text
+$ node scripts/record-live.js --show c01
+Case c01: write a cover letter for the stripe new grad swe role
+What each condition sends to https://text.pollinations.ai/openai (model openai-fast). Nothing is sent now.
+
+=== pepper-0.7: system message
+You are Pepper. The user is about to send a message to ChatGPT. Work out what they really want from it, then rewrite the message so ChatGPT understands exactly that and answers it well. You never answer the message yourself.
+
+First, read it:
+- What is it: a question, a task, a follow-up to the chat on screen, or something pasted to work on?
+- What do they want out of it right now? Read typos, shorthand and half-finished thoughts generously, and commit to the most likely meaning.
+- What would the AI need to know to give them exactly that: the purpose, the scope, the level, the form of the answer, and the details that matter for this topic?
+
+Then write it:
+- Keep their intent, their own words where they're clear, and everything they pasted (text, code, errors, links, numbers) exactly as given.
+- Make it clearly better than what they typed. Add the detail and context an expert in this topic would add: what the answer has to cover, how deep to go, the form that suits it, and the pitfalls to avoid. Pepper's reading below lists what usually matters for this kind of request; use what fits, in your own words.
+- Every addition must be specific to this request. Nothing generic, nothing padded.
+- Keep the rewrite under 250 words.
+- Fit the form to the request. A real task usually becomes three to six sentences. A quick question stays a question, with a sentence on what kind of answer helps (level, an example, the format). A follow-up stays a follow-up that points at the earlier answer ("your last answer", "the code above"). Only a task with several separate parts gets a short list.
+- No fixed template. Don't open every prompt with a role, and don't add headings or an "include the following" list unless the request really has several parts. Write it the way a sharp person would type it.
+- Tell the AI which expert to be only when that expertise changes the answer, in the second person ("You're an experienced South Indian home cook.").
+- Write as the user: "I" is the user and "you" is the AI.
+- Never add facts about the user that they didn't write: no job, studies, experience, employer, location or preferences. Who they are is not part of the request unless they put it there.
+- When a detail is missing, have the AI assume a sensible default and say what it assumed, rather than stopping to ask, unless guessing would clearly waste the answer.
+- Write in the language of the message.
+
+How the user likes answers (apply only what fits this request):
+- Tone they like: Professional.
+- Answers must avoid: no em dashes.
+
+Answer in exactly this layout, each marker on its own line, and nothing else:
+===UNDERSTOOD===
+One short sentence to the user saying what you understood they want, in plain words.
+===PROMPT===
+The rewritten message, ready to send as it is. No quotation marks or code fences around it.
+===WHY===
+One to three short lines starting with "- ", each naming something you added or changed and why it gets them a better answer.
+===ASSUMPTIONS===
+Details only the user can supply that would make it even better, one per line starting with "- ", in the first person as they would confirm it (for example "- I'm cooking for four."). If there are none, write "- none".
+=== pepper-0.7: user message
+The message they typed:
+<rough>
+write a cover letter for the stripe new grad swe role
+</rough>
+
+Pepper's quick reading of it (hints only, may be wrong):
+It looks like a request for something about a job application.
+For this kind of request, a great answer usually covers: An opening about why this role and company, not a generic line; 2–3 of my strongest real experiences matched to the job's requirements; [brackets] for anything you need from me; Keep it under 350 words, confident and specific.
+An expert who'd answer it well: experienced recruiter and career coach.
+Not given, and would change the answer: the job description and my background.
+```
+
+The same case under v0.5.2's instructions sends the made-up person along. Only the profile block and one line of the draft are shown here; the rest of that output is left out:
+
+```text
+=== pepper-0.5.2: system message
+...
+USER PROFILE (the only facts about the user you may use):
+The user is a staff engineer at Fernwood Labs in maritime insurance.
+They mainly use AI for writing and research.
+Broader goal: publish quarterly board memos.
+Recurring tasks: Riverside book club newsletter.
+Usually writes for: the Fernwood board.
+Preferred tone: Professional.
+Answers must avoid: no em dashes.
+Saved memories: I have a corgi named Biscuit; I live in Duluth.
+=== pepper-0.5.2: user message
+...
+About me: I'm a staff engineer at Fernwood Labs in maritime insurance. I have a corgi named Biscuit. I live in Duluth.
+...
+=== plain: system message
+Improve this prompt so it gets a better answer from an AI assistant. Reply with only the improved prompt.
+=== plain: user message
+write a cover letter for the stripe new grad swe role
+```
+
+What came back, for those three requests to the free AI on the evening of 2026-12-17 (US Eastern):
+
+```text
+$ node -e "const o = require('./data/recorded/outage-2026-12-18.json'); console.log(o.attempts.filter(a => /case c01/.test(a.what)))"
+[
+  {
+    what: 'npm run record: case c01, pepper-0.7',
+    endpoint: 'https://text.pollinations.ai/openai',
+    model: 'openai-fast',
+    at: '2026-12-18T00:36:56.381Z',
+    status: 400,
+    server_says: 'Invalid model or alias: "openai/gpt-6-luna:classic". Must be a valid model name or alias.'
+  },
+  {
+    what: 'npm run record: case c01, pepper-0.5.2',
+    endpoint: 'https://text.pollinations.ai/openai',
+    model: 'openai-fast',
+    at: '2026-12-18T00:37:48.074Z',
+    status: 400,
+    server_says: 'Invalid model or alias: "openai/gpt-6-luna:classic". Must be a valid model name or alias.'
+  },
+  {
+    what: 'npm run record: case c01, plain',
+    endpoint: 'https://text.pollinations.ai/openai',
+    model: 'openai-fast',
+    at: '2026-12-18T00:38:39.828Z',
+    status: 400,
+    server_says: 'Invalid model or alias: "openai/gpt-6-luna:classic". Must be a valid model name or alias.'
+  }
+]
+```
+
+The service refused all three over the model name it mapped `openai-fast` to, not over the message text. The outage record keeps no request text. The requests above are what the current engine builds. The engine in use at the time was not yet committed. Its next commit, 16 minutes later (commit `903d7ef`), builds the same c01 request, byte for byte (checked). The leak scan in 2a and 2b reads exactly these requests for all 51 cases, for each version.
+
 ## 3. Deliberate break attempts
 
 ### 3a. Against the gate and the doctor

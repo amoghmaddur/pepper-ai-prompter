@@ -84,6 +84,7 @@ What each command does:
 - `npm run verify` runs all four in order and stops at the first failure.
 - `npm run break` runs the deliberate break attempts in [`HONEST_RUN.md`](HONEST_RUN.md): inputs written to get past the checks. It prints what happened and changes nothing.
 - `node scripts/against.js 8d0a524 pepper-tests/unit/reader.test.js` runs one test file against the prompt engine as it was at an earlier commit, here the one before the reader fixes. It changes no file.
+- `npm run record -- --show c01` prints exactly what Pepper sends to the AI for one case (and what v0.5.2 and a plain instruction would send), offline. It sends nothing.
 
 #### Browser tests (optional)
 
@@ -103,7 +104,7 @@ These run in a real Chromium with the extension loaded, against mock copies of t
 | `npm test` | No: AI answers are mocked | No |
 | `npm run doctor`, `npm run eval` | No: the live numbers come from a saved recording | No |
 | `npm run test:browser` | No: the AI is mocked | Only for the one-time `npm install` and Chromium download |
-| `npm run record` | Yes: the free AI at text.pollinations.ai (no key) | Yes |
+| `npm run record` | Yes: the free AI at text.pollinations.ai (no key). `--show` needs no model | Yes, except `--show` |
 | Using the extension | Optional: Chrome's on-device AI or the free AI; "None" uses neither | Only for the free AI |
 
 ### 3. How I validated it (tests and verification)

@@ -29,6 +29,7 @@ Kinds, as the course defines them:
 | Browser tests 42 of 42 | script-output | pasted in HONEST_RUN.md | `npm run test:browser`, Playwright's Chromium on Windows 11 |
 | Break-attempt results | script-output | pasted in HONEST_RUN.md | `npm run break` (scripts/break.js) |
 | The reader's regression tests failing before the fixes and passing after | script-output | pasted in HONEST_RUN.md (2d), and every `npm run doctor` entry in RUN_LOG.md since 2026-12-18T01:37Z | scripts/against.js, run by hand and by scripts/doctor.js, on the engine at commit `8d0a524` and the current one |
+| What Pepper and v0.5.2 send to the AI for a case | script-output | pasted in HONEST_RUN.md (2f) | `node scripts/record-live.js --show c01`, built from core.js, the v0.5.2 baseline, cases.json and profile.json |
 | The free AI connector keeping EMPTY apart from ERROR | script-output | pasted in HONEST_RUN.md (2d) | the unit test in pepper-tests/unit/background.test.js, run on the shipped connector and on one changed for a single run to accept an empty answer |
 | Each break attempt's expected outcome | model-inference | scripts/break.js | Written by Claude Code with each attempt, before it was run. |
 | Gate, plausibility and doctor results | script-output | RUN_LOG.md, section 3 below | scripts/lib/gate.js, scripts/eval.js, scripts/doctor.js |

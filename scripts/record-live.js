@@ -4,6 +4,7 @@
 //
 //   node scripts/record-live.js [--cases c01,c02,...] [--gap 50]
 //   node scripts/record-live.js --probe      one tiny request: is the free AI answering at all?
+//   node scripts/record-live.js --show c01   offline: prints exactly what each of the three conditions sends for one case
 //
 // NEEDS THE INTERNET. Three ways of asking for the same rewrite, for each case:
 //   pepper-0.7    Pepper's current instructions (who the user is is never sent)
@@ -63,6 +64,15 @@ async function probe() {
 }
 
 async function main() {
+  const show = arg("show");
+  if (show) {
+    const c = JSON.parse(fs.readFileSync(path.join(ROOT, "data/eval/cases.json"), "utf8")).chat.find(x => x.id === show);
+    if (!c) { console.error("no chat case " + show + " in data/eval/cases.json"); process.exit(2); }
+    const P = payloads(c.raw, JSON.parse(fs.readFileSync(path.join(ROOT, "data/eval/profile.json"), "utf8")));
+    console.log(`Case ${c.id}: ${c.raw}\nWhat each condition sends to ${ENDPOINT} (model ${MODEL}). Nothing is sent now.`);
+    for (const [name, m] of Object.entries(P)) console.log(`\n=== ${name}: system message\n${m.system}\n=== ${name}: user message\n${m.user}`);
+    return;
+  }
   if (process.argv.includes("--probe")) { const r = await probe(); process.exit(r.text ? 0 : 1); }
   const first = await probe();
   if (!first.text) {

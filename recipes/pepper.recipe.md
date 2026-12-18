@@ -46,7 +46,7 @@ Do not start a phase until the one before it has passed.
 - `scripts/doctor.js` runs the gate, then recomputes the latest report, compares it and checks that its plausibility audit passed. Last, it runs the reader's regression tests on the engine at commit `8d0a524`, before their fixes, where every one must fail, and on the current engine, where every one must pass.
 - `scripts/against.js` runs one test file against the prompt engine as it was at an earlier commit. It changes no file. Use it to show that a new regression test fails on the code before your fix.
 - `scripts/break.js` runs the deliberate break attempts and prints what happened. It changes nothing and is never used to choose a fix.
-- `scripts/record-live.js` records real answers from the free AI into `data/recorded/`.
+- `scripts/record-live.js` records real answers from the free AI into `data/recorded/`: every request and every reply. With `--show <case>` it prints exactly what each set of instructions sends for one case, offline.
 - `scripts/lib/metrics.js` holds the metric functions. Hand-worked answers in `scripts/test/metrics.test.js` check them.
 - `pepper-tests/` holds the extension's tests: unit tests (`node --test`) and browser tests (Playwright).
 

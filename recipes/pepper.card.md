@@ -52,6 +52,8 @@ node scripts/against.js 8d0a524 pepper-tests/unit/reader.test.js
 npm run verify            # all of the above, in order, stopping at the first failure.
 npm run test:browser      # end-to-end tests in a real Chromium with the extension loaded. Needs the Playwright install.
 npm run record            # real answers from the free AI, saved to data/recorded/. Needs the internet; about 25 minutes.
+npm run record -- --show c01
+                          # offline: exactly what each set of instructions sends to the AI for case c01. Sends nothing.
 ```
 
 ## What it produces
