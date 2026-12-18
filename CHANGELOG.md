@@ -24,6 +24,14 @@
 - **A validation harness.** It adds labelled cases (plus a held-out set), comparisons with v0.5.2 and v0.6.0, a privacy and honesty gate, a plausibility audit, a run log, and a report that `npm run doctor` recomputes. See the README.
 - **Browser tests wait honestly.** A browser-test wait that timed out used to return quietly, so one check passed without testing anything. Every wait now fails when it times out, and that check now tests what it claims.
 
+## 0.6.0: reads first, then writes (2026-12-10)
+
+- **Pepper reads what you typed before it writes.** It works out what it is (a question, a task, a follow-up, a search), what it's about, the details you gave and what's missing, then improves it for where it's going. No fixed template: a quick question stays a question, a real task gets the detail an expert would add.
+- **What you want, not who you are.** Your role, field, goals and memories no longer go into prompts or the writing helper. Setup asks where you want help and whether Pepper should guess or ask when something's unclear, instead of what you do.
+- **Improve in search boxes.** On any site where Pepper is on, the Improve button turns a rough search into a sharper one.
+- **Ask AI explains.** Select text and Ask AI says what it is, gives the background, and suggests what to ask next; each question goes to Write, where Pepper turns it into a prompt for your AI, with the selection attached. Save the explanation to your Pocket, or improve your own writing from there.
+- **Paste into the Pocket.** With the Pocket open, Ctrl+V keeps a link, text, a screenshot or a file.
+
 ## 0.5.2: an AI is on out of the box (2026-11-24)
 
 From commit `dcbb7e2`: an AI is on out of the box, rewrites are smart again, and Pepper says what it understood you meant.
@@ -35,14 +43,6 @@ From commit `2d291ec`: Pepper shows its own version at once while the AI polishe
 ## 0.5.0: an AI improves every prompt (2026-11-23)
 
 From commit `88870a9`: an AI improves every prompt, in place, in one click.
-
-## 0.6.0 — reads first, then writes (2026-12-10)
-
-- **Pepper reads what you typed before it writes.** It works out what it is (a question, a task, a follow-up, a search), what it's about, the details you gave and what's missing, then improves it for where it's going. No fixed template: a quick question stays a question, a real task gets the detail an expert would add.
-- **What you want, not who you are.** Your role, field, goals and memories no longer go into prompts or the writing helper. Setup asks where you want help and whether Pepper should guess or ask when something's unclear, instead of what you do.
-- **Improve in search boxes.** On any site where Pepper is on, the Improve button turns a rough search into a sharper one.
-- **Ask AI explains.** Select text and Ask AI says what it is, gives the background, and suggests what to ask next; each question goes to Write, where Pepper turns it into a prompt for your AI, with the selection attached. Save the explanation to your Pocket, or improve your own writing from there.
-- **Paste into the Pocket.** With the Pocket open, Ctrl+V keeps a link, text, a screenshot or a file.
 
 ## 0.4.0 — the floating companion (2026-11-22)
 
