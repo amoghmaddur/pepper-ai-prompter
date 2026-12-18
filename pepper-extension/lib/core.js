@@ -940,6 +940,70 @@
       status: "ASSUMPTIONS" in part ? "ok" : "missing" };
   }
 
+  /* ---------- the output gate: claims about the user that the user never made ---------- */
+  // Pepper never tells the AI who the user is, so a first-person claim about the user's job, studies,
+  // experience or home in the AI's rewrite, with no support in what they typed, was made up. Such
+  // sentences are taken out of the prompt and shown as assumptions the user can confirm.
+  const ROLE_WORDS = "student|engineer|developer|programmer|manager|teacher|designer|beginner|novice|expert|professional|researcher|marketer|founder|analyst|writer|scientist|nurse|doctor|lawyer|freelancer|owner|entrepreneur|intern|graduate|consultant|parent|mother|father|mom|dad|major|employee|accountant|artist|chef|recruiter|coach";
+  const ROLE_ALL = new RegExp(`\\b(?:${ROLE_WORDS})s?\\b`, "gi");
+  const ROLE_RUN = new RegExp(`^(?:[\\s-]+(?:${ROLE_WORDS})s?\\b)+`, "i");
+  const CLAIM_RES = [
+    new RegExp(`\\b(?:I am|I'm|I work as|I've been working as|I have been working as|I'm working as)\\s+(?:an?\\s+)?(?:[A-Za-z-]+\\s+){0,3}?(${ROLE_WORDS})s?\\b`, "i"),
+    new RegExp(`\\bAs an?\\s+(?:[A-Za-z-]+\\s+){0,3}?(${ROLE_WORDS})s?\\b[^.!?\\n]*\\b(?:I|my|me)\\b`, "i"),
+    /\bI (?:have|'ve got|have got|bring) (?:over |about |nearly |almost )?(\d+)\+? years?\b/i,
+    /\bI (?:live|am based|'m based|am located|'m located) in ([A-Z][\w-]+)/,
+    /\bI(?:'m| am) (\d{1,2}) years? old\b/i,
+    /\bI (?:study|am studying|'m studying|studied|graduated from|work|am working|'m working)(?: at| in| for| from)? ([A-Z][\w&-]+)/
+  ];
+  /** Sentences of `prompt` that claim something about the user which `raw` (what they typed) doesn't support. */
+  function inventedClaims(prompt, raw) {
+    const said = " " + String(raw || "").toLowerCase().replace(/[^a-z0-9]+/g, " ") + " ";
+    const out = [];
+    for (const sent of String(prompt || "").split(/(?<=[.!?])\s+|\n+/)) {
+      for (const re of CLAIM_RES) {
+        const m = sent.match(re);
+        if (!m) continue;
+        // Every role word in the claim must be backed by what they typed ("graduate student" needs both).
+        // The claim may run on past the first role word ("a graduate student"), so read the words that follow too.
+        const tail = (sent.slice(m.index + m[0].length).match(ROLE_RUN) || [""])[0];
+        const keys = ((m[0] + tail).match(ROLE_ALL) || [m[1]]).map(k => String(k || "").toLowerCase().replace(/s$/, ""));
+        const backed = (key) => key && (said.includes(" " + key + " ") || said.includes(" " + key + "s ") ||
+          (key === "graduate" && /\b(grad|graduate|masters?|phd|msc?|ms)\b/.test(said)) ||
+          (key === "student" && /\b(student|class|course|school|college|university|exam|homework|thesis|assignment)\b/.test(said)) ||
+          ((key === "beginner" || key === "novice") && /\b(beginner|novice|new to|just started|first time|starting out)\b/.test(said)));
+        if (!keys.every(backed)) { out.push(sent.trim().replace(/^[-*•]\s+/, "")); break; }
+      }
+    }
+    return [...new Set(out)];
+  }
+  /** Takes made-up claims out of an AI's prompt: { prompt, claims }. `prompt` is "" when taking them out would
+   *  also take out words of what the user asked for; the caller then uses Pepper's own draft instead. */
+  function dropInvented(prompt, raw) {
+    const claims = inventedClaims(prompt, raw);
+    const given = String(prompt || "");
+    if (!claims.length) return { prompt: given, claims };
+    let t = given;
+    const shown = claims.map(c => {
+      // "As a software engineer, I need…" keeps "I need…" and shows "I'm a software engineer."; any other
+      // claim goes as a whole sentence.
+      const lead = c.match(/^As (an?)\s([^,]{1,60}),\s*(\S[\s\S]*)$/i);
+      t = t.split(c).join(lead ? lead[3].charAt(0).toUpperCase() + lead[3].slice(1) : "");
+      return lead ? `I'm ${lead[1].toLowerCase()} ${lead[2].trim()}.` : c;
+    });
+    t = t.replace(/^[ \t]*[-*•][ \t]*(?:\n|$)/gm, "").replace(/[ \t]+\n/g, "\n").replace(/ {2,}/g, " ");
+    // A section left with nothing in it loses its label too.
+    const found = findSections(t);
+    for (let i = found.length - 1; i >= 0; i--) {
+      const end = i + 1 < found.length ? found[i + 1].start : t.length;
+      if (!t.slice(found[i].bodyStart, end).trim()) t = t.slice(0, found[i].start) + t.slice(end);
+    }
+    t = t.replace(/\n{3,}/g, "\n\n").trim();
+    const words = (x) => new Set(String(x || "").toLowerCase().match(/[a-z0-9]{4,}/g) || []);
+    const before = words(given), after = words(t);
+    const lost = [...words(raw)].some(w => before.has(w) && !after.has(w));
+    return { prompt: lost ? "" : t, claims: shown };
+  }
+
   const SECTION_RE = /^[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*)?[ \t]*(ROLE|CONTEXT|TASK|CONSTRAINTS|OUTPUT FORMAT|SUCCESS CRITERIA)[ \t]*(?:\*\*)?[ \t]*:?[ \t]*(?:\*\*)?[ \t]*(.*)$/gim;
   /** Locates section labels at line starts. Returns [{label, start, bodyStart, inline}]. */
   function findSections(text) {
@@ -1178,14 +1242,50 @@
     d.pepper_active_project = S(d.pepper_active_project);
     if (!d.pepper_consent) d.pepper_consent = defaultConsent();
     if (!d.pepper_learning) d.pepper_learning = { types: {}, dismissedFacts: [] };
-    d.pepper_settings = { enabled: true, minChars: 6, provider: "none", apiKey: "", model: "", ...(d.pepper_settings || {}) };
+    d.pepper_settings = { enabled: true, minChars: 6, provider: "none", ...(d.pepper_settings || {}) };
     if (d.pepper_settings.onboarded == null) d.pepper_settings.onboarded = false;
     d.pepper_history = prune(d.pepper_history, now);
     d.pepper_schema = 1;
     return d;
   }
 
-  const DEFAULT_MODELS = { anthropic: "claude-sonnet-5-5", openai: "gpt-5.6-sol", gemini: "gemini-flash-latest" };
+  /* ---------- the privacy gate for the free AI ---------- */
+  /**
+   * What kind of secret the text seems to hold, or "" when none. The free AI is a service on the
+   * internet, so text with one of these never goes to it (Chrome's on-device AI is fine: it stays here).
+   * Deliberately narrow: a password counts only when written as "password: value" with a letter and a
+   * digit in the value, so a question about passwords isn't blocked. It can miss secrets it has no
+   * pattern for; it is a seatbelt, not a scanner.
+   */
+  const SECRET_PATTERNS = [
+    ["a private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+    ["an API key or token", /\b(?:sk|pk|rk)-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_-]{20,}/],
+    ["an API key or token", /\bAIza[0-9A-Za-z_-]{30,}/],
+    ["an API key or token", /\bAKIA[0-9A-Z]{16}\b/],
+    ["an API key or token", /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{20,}/],
+    ["an API key or token", /\bxox[abprs]-[A-Za-z0-9-]{10,}/],
+    ["an API key or token", /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
+    ["a password", /\b(?:password|passwd|pwd|passcode|api[_ -]?key|secret(?:[_ -]?key)?|access[_ -]?token|auth[_ -]?token)\s*(?:is|=|:)\s*["'`]?(?=[^\s"'`]*\d)(?=[^\s"'`]*[A-Za-z])[^\s"'`]{6,}/i],
+    ["an ID number", /\b\d{3}-\d{2}-\d{4}\b/]
+  ];
+  function luhn(digits) {
+    let sum = 0;
+    for (let i = 0; i < digits.length; i++) {
+      let d = +digits[digits.length - 1 - i];
+      if (i % 2) { d *= 2; if (d > 9) d -= 9; }
+      sum += d;
+    }
+    return sum % 10 === 0;
+  }
+  function secretIn(text) {
+    const s = String(text || "");
+    for (const [what, re] of SECRET_PATTERNS) if (re.test(s)) return what;
+    for (const m of s.matchAll(/\b(?:\d[ -]?){12,18}\d\b/g)) {
+      const digits = m[0].replace(/\D/g, "");
+      if (digits.length >= 13 && digits.length <= 19 && !/^(\d)\1+$/.test(digits) && luhn(digits)) return "a card number";
+    }
+    return "";
+  }
 
   /* ---------- suggestions for the panel ---------- */
   /**
@@ -1256,7 +1356,7 @@
   const PepperCore = {
     SCHEMA, PRODUCT, SITES, GENERIC_INPUT, QUESTIONS, SECTIONS, SECTION_PURPOSE, TIERS, LENSES, LENS_IDS, PROJECT_TYPES,
     ASSUMPTION_MARKER, FILE_BUDGET, TOTAL_BUDGET, FILE_PREAMBLE, MIN_RATINGS, RETAIN_DAYS, RETAIN_MAX,
-    ASSIST_WINDOW_MS, ASSIST_MIN_SIMILARITY, DEFAULT_MODELS, FACT_SYSTEM,
+    ASSIST_WINDOW_MS, ASSIST_MIN_SIMILARITY, FACT_SYSTEM, secretIn, inventedClaims, dropInvented,
     siteForHost, tierFromAnswer, lensLabel, buildContext, personaFor, lengthTarget, primaryLanguage,
     fileBlocks, buildSystemPrompt, buildUserMessage, transformInstruction, buildTransformSystem, offlinePrompt, improveLocally, template, kindOf, domainOf, cleanText, DOMAINS, readInput, describeDetails, prefLines, searchLocally,
     buildAskSystem, buildAskUser, parseAsk, askLocally, buildSearchSystem,

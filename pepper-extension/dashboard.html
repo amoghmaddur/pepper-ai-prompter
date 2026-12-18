@@ -164,9 +164,6 @@
       <div class="block"><h2>AI</h2>
         <form class="settings" id="settingsForm">
           <label class="field"><span>Which AI writes your prompts</span><select id="sProvider"></select><small id="providerHelp"></small></label>
-          <label class="field" id="sKeyField"><span>API key</span><span class="keyrow"><input type="password" id="sKey" autocomplete="off" spellcheck="false" placeholder="Paste your key"><button class="btn sm" type="button" id="showKey">Show</button></span>
-            <small>Stored only in this browser and sent only to the provider above. Never exported.</small></label>
-          <label class="field" id="sModelField"><span>Model</span><input type="text" id="sModel"><small id="modelHelp"></small></label>
           <label class="field"><span>Show the Improve button after this many characters</span><input type="number" id="sMin" min="2" max="40"></label>
           <label class="check"><input type="checkbox" id="sImprove"> Show the Improve button on AI chat boxes (Alt+Enter also improves)</label>
           <label class="check"><input type="checkbox" id="sSearch"> Show the Improve button on search boxes, wherever Pepper is on</label>
@@ -178,12 +175,11 @@
       </div>
 
       <div class="block"><h2>Your data</h2>
-        <p class="lede">Everything Pepper keeps stays in this browser. If you add a model key, the text Pepper needs goes to that provider when you ask it to write, rewrite or find facts. Nothing else leaves. <a href="privacy.html" target="_blank">Privacy notice</a></p>
+        <p class="lede">Everything Pepper keeps stays in this browser. When an AI is on, the text Pepper needs goes to it when you ask it to write, rewrite or explain: Chrome's on-device AI keeps it on this computer, and the free AI is a service on the internet. Pepper never asks for an API key. <a href="privacy.html" target="_blank">Privacy notice</a></p>
         <div class="rows">
-          <div class="row row-h"><div class="grow"><b>Export everything</b><p class="small muted">A JSON file of your profile, details, memories, projects, Pocket list, history and what Pepper learned. Your API key and file contents are not included.</p></div><button class="btn" id="export">Export</button></div>
+          <div class="row row-h"><div class="grow"><b>Export everything</b><p class="small muted">A JSON file of your profile, details, memories, projects, Pocket list, history and what Pepper learned. File contents are not included.</p></div><button class="btn" id="export">Export</button></div>
           <div class="row row-h"><div class="grow"><b>Delete history</b><p class="small muted" id="histCount2"></p></div><button class="btn danger" id="clearHist">Delete history</button></div>
-          <div class="row row-h"><div class="grow"><b>Remove API key</b><p class="small muted" id="keyState"></p></div><button class="btn danger" id="removeKey">Remove key</button></div>
-          <div class="row row-h"><div class="grow"><b>Delete everything</b><p class="small muted">Profile, details, Pocket, memories, projects, history, learning, reminders and your key. You'll set Pepper up again. Uninstalling Pepper does the same.</p></div><button class="btn danger" id="wipe">Delete everything</button></div>
+          <div class="row row-h"><div class="grow"><b>Delete everything</b><p class="small muted">Profile, details, Pocket, memories, projects, history, learning and reminders. You'll set Pepper up again. Uninstalling Pepper does the same.</p></div><button class="btn danger" id="wipe">Delete everything</button></div>
         </div>
       </div>
     </section>

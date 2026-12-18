@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.7.0: no keys anywhere, and checks anyone can rerun (2026-12-17)
+
+- **No API keys.** The OpenAI, Anthropic and Gemini key settings are gone. Pepper chooses its AI in this order:
+  - Chrome's on-device AI, when this computer has it;
+  - otherwise, a free AI service that needs no key (text.pollinations.ai);
+  - or no AI at all, if you pick "None".
+
+  Updating deletes any key an older version stored, and no message can store one again.
+- **A privacy check before the free AI.** Pepper never sends the free AI text that looks like a password, an API key or token, a private key, an ID number or a card number. It writes the prompt itself and says why. File text never goes to the free AI either.
+- **Made-up claims about you come out.** Pepper never tells the AI who you are. So if the AI's rewrite says something about you that you never typed ("I'm a graduate student…"), Pepper takes it out and shows it as an assumption you can add back or drop.
+- **A broken free AI isn't asked again on every rewrite.** If the service refuses a request for a reason other than load, Pepper leaves it alone for ten minutes and writes prompts itself. On 2026-12-17 the service refused every keyless request (see `data/recorded/outage-2026-12-18.json`).
+- **A validation harness.** It adds labelled cases (plus a held-out set), comparisons with v0.5.2 and v0.6.0, a privacy and honesty gate, a plausibility audit, a run log, and a report that `npm run doctor` recomputes. See the README.
+- **Browser tests wait honestly.** A browser-test wait that timed out used to return quietly, so one check passed without testing anything. Every wait now fails when it times out, and that check now tests what it claims.
+
+## 0.5.2: an AI is on out of the box (2026-11-24)
+
+From commit `dcbb7e2`: an AI is on out of the box, rewrites are smart again, and Pepper says what it understood you meant.
+
+## 0.5.1: answers at once (2026-11-23)
+
+From commit `2d291ec`: Pepper shows its own version at once while the AI polishes it in the background.
+
+## 0.5.0: an AI improves every prompt (2026-11-23)
+
+From commit `88870a9`: an AI improves every prompt, in place, in one click.
+
 ## 0.6.0 — reads first, then writes (2026-12-10)
 
 - **Pepper reads what you typed before it writes.** It works out what it is (a question, a task, a follow-up, a search), what it's about, the details you gave and what's missing, then improves it for where it's going. No fixed template: a quick question stays a question, a real task gets the detail an expert would add.

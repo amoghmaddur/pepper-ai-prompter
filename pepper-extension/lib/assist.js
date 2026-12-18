@@ -53,13 +53,11 @@
     { id: "ask", label: "Ask me first", hint: "before the AI writes anything" }
   ];
   // The AIs that can write prompts. Chrome's runs on this computer; Gemini has a free key.
+  // No API keys: every choice is free and needs no account.
   const PROVIDERS = [
-    { id: "auto", label: "Automatic (free, nothing to set up)", keyed: false },
-    { id: "chrome", label: "Chrome's built-in AI (free, on this computer)", keyed: false },
-    { id: "gemini", label: "Google Gemini (free key)", keyed: true, help: "Free from Google AI Studio", url: "https://aistudio.google.com/apikey" },
-    { id: "anthropic", label: "Anthropic (Claude)", keyed: true, help: "From the Anthropic Console", url: "https://console.anthropic.com/settings/keys" },
-    { id: "openai", label: "OpenAI", keyed: true, help: "From the OpenAI platform", url: "https://platform.openai.com/api-keys" },
-    { id: "none", label: "None: Pepper's own writer only", keyed: false }
+    { id: "auto", label: "Automatic (free, nothing to set up)" },
+    { id: "chrome", label: "Chrome's built-in AI only (free, stays on this computer)" },
+    { id: "none", label: "None: Pepper's own writer only" }
   ];
   const defaultFeatures = () => Object.fromEntries(FEATURES.map(f => [f.id, f.on]));
 

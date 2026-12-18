@@ -210,7 +210,7 @@ async function finish() {
     improveButton: D.where.includes("chat"), searchButton: D.where.includes("search") };
   // An AI is on without asking: Automatic, unless an AI was already chosen. Finish is a click, so
   // Chrome's on-device model can start downloading here when this computer can run it.
-  if (!D.settings.provider || D.settings.provider === "none") await chrome.runtime.sendMessage({ type: "SET_KEY", provider: "auto" });
+  if (!D.settings.provider || D.settings.provider === "none") await chrome.runtime.sendMessage({ type: "SET_PROVIDER", provider: "auto" });
   self.PepperLocalAI.status().then(st => { if (st === "downloadable") self.PepperLocalAI.enable(); }).catch(() => {});
   await store({ op: "objPatch", key: "pepper_settings", patch: settingsPatch });
   if (D.features.autofill || Object.keys(D.details).length) await store({ op: "set", key: "pepper_details", value: D.details });
@@ -237,7 +237,7 @@ async function finish() {
 function err(m) { $("err").textContent = m; }
 function clearErr() { $("err").textContent = ""; }
 const fmtTime = (hhmm) => { const t = A.parseTime(hhmm); if (!t) return hhmm; const d = new Date(); d.setHours(t.h, t.m, 0, 0); return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); };
-const MOODS = { welcome: "wave", you: "", sites: "look", uses: "look", focus: "", float: "", powers: "joy", kit: "", key: "", done: "joy" };
+const MOODS = { welcome: "wave", you: "", sites: "look", uses: "look", focus: "", float: "", powers: "joy", kit: "", done: "joy" };
 
 function show(i) {
   step = Math.max(0, Math.min(STEPS.length - 1, i));

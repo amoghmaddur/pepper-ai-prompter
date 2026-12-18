@@ -141,27 +141,29 @@ test("M7 learning recomputes in the writer after a rating, and ignores sites wit
   assert.equal(bg.storage._raw().pepper_history.length, 5, "history kept");
 });
 
-test("N8 the worker calls only the chosen provider host, with the key, and never returns the key", async () => {
+const inWorker = (bg, code) => require("vm").runInContext(code, bg.sandbox);
+const ONDEVICE = (answer, seen) => ({
+  availability: async () => "available",
+  create: async (o) => ({ prompt: async (u) => { if (seen) seen.push({ system: o.initialPrompts[0].content, user: u }); return answer; }, destroy() {} })
+});
+const freeOK = (text) => async () => ({ ok: true, status: 200, json: async () => ({ model: "gpt-oss-20b", choices: [{ message: { content: text } }] }) });
+
+test("N8 no API keys: the only host the worker calls is the free AI, with no key or auth header, and the key message is gone", async () => {
   const bg = await freshBg();
-  await bg.send({ type: "SET_KEY", provider: "anthropic", apiKey: "sk-secret" }, bg.fromExt);
+  bg.sandbox.__fetchImpl = freeOK("OK");
   const r = await bg.send({ type: "LLM", system: "s", user: "u", maxTokens: 10 }, bg.fromPage("chatgpt.com"));
   assert.equal(r.ok, true);
-  assert.equal(bg.fetchCalls.length, 1);
-  assert.equal(new URL(bg.fetchCalls[0].url).host, "api.anthropic.com");
-  assert.equal(bg.fetchCalls[0].init.headers["x-api-key"], "sk-secret");
-  assert.equal(JSON.parse(bg.fetchCalls[0].init.body).model, C.DEFAULT_MODELS.anthropic);
-  assert.ok(!JSON.stringify(r).includes("sk-secret"));
-  await bg.send({ type: "SET_KEY", provider: "openai", apiKey: "sk-o" }, bg.fromExt);
-  bg.sandbox.__fetchImpl = async () => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: "OK" } }] }) });
-  await bg.send({ type: "LLM", system: "s", user: "u", maxTokens: 10 }, bg.fromExt);
-  assert.equal(new URL(bg.fetchCalls[1].url).host, "api.openai.com");
-  assert.ok("max_completion_tokens" in JSON.parse(bg.fetchCalls[1].init.body));
+  assert.deepEqual(bg.fetchCalls.map(c => new URL(c.url).host), ["text.pollinations.ai"]);
+  assert.deepEqual(Object.keys(bg.fetchCalls[0].init.headers).map(h => h.toLowerCase()), ["content-type"], "no x-api-key, authorization or x-goog-api-key header");
+  assert.equal(await bg.send({ type: "SET_KEY", provider: "anthropic", apiKey: "sk-x-123456" }, bg.fromExt), "NO_RESPONSE", "there is no message that stores a key");
+  assert.ok(!JSON.stringify(await bg.storage.get(null)).includes("sk-x-123456"));
+  assert.deepEqual(bg.vault(), {});
 });
 
 test("M8 an AI is on out of the box: Automatic uses the free AI (private, never file text); 'none' makes no call; HTTP errors surface", async () => {
   const bg = await freshBg();
   assert.equal(bg.storage._raw().pepper_settings.provider, "auto", "Automatic by default, nothing to set up");
-  bg.sandbox.__fetchImpl = async () => ({ ok: true, status: 200, json: async () => ({ model: "gpt-oss-20b", choices: [{ message: { content: "Better prompt" } }] }) });
+  bg.sandbox.__fetchImpl = freeOK("Better prompt");
   const user = 'Rough prompt\n<file name="resume.txt">\nSECRET RESUME TEXT\n</file>';
   const r = await bg.send({ type: "LLM", system: "s", user }, bg.fromExt);
   assert.deepEqual([r.ok, r.text, r.model], [true, "Better prompt", "the free AI"]);
@@ -174,41 +176,100 @@ test("M8 an AI is on out of the box: Automatic uses the free AI (private, never 
   bg.fetchCalls.length = 0;
   const again = await bg.send({ type: "LLM", system: "s", user: "u" }, bg.fromExt);
   assert.deepEqual([again.ok, again.busy, bg.fetchCalls.length], [false, true, 0]);
-  await bg.send({ type: "SET_KEY", provider: "none" }, bg.fromExt);
+  await bg.send({ type: "SET_PROVIDER", provider: "none" }, bg.fromExt);
   assert.equal((await bg.send({ type: "LLM", system: "s", user: "u" }, bg.fromExt)).error, "NO_AI");
   assert.equal(bg.fetchCalls.length, 0, "no AI chosen: no network call at all");
-  await bg.send({ type: "SET_KEY", provider: "anthropic", apiKey: "k" }, bg.fromExt);
+  await bg.send({ type: "SET_PROVIDER", provider: "chrome" }, bg.fromExt);
+  assert.equal((await bg.send({ type: "LLM", system: "s", user: "u" }, bg.fromExt)).error, "NO_AI", "Chrome's AI only: no fallback to the free AI");
+  assert.equal(bg.fetchCalls.length, 0);
+  await bg.send({ type: "SET_PROVIDER", provider: "auto" }, bg.fromExt);
+  inWorker(bg, "freeUntil = 0");
   bg.sandbox.__fetchImpl = async () => ({ ok: false, status: 400, json: async () => ({ error: { message: "bad request" } }) });
   const e = await bg.send({ type: "LLM", system: "s", user: "u" }, bg.fromExt);
-  assert.deepEqual([e.ok, e.error, e.status], [false, "bad request", 400]);
-  assert.ok(!bg.fetchCalls.some(c => /pollinations/.test(c.url)), "a chosen provider never falls back to the free AI");
+  assert.deepEqual([e.ok, e.error, e.status, e.via], [false, "bad request", 400, "free"]);
+  // A refusal that isn't about load (on 2026-12-17 the service refused every request with 400): the free AI is
+  // left alone for ten minutes instead of being asked again on every rewrite.
+  bg.fetchCalls.length = 0;
+  const later = await bg.send({ type: "LLM", system: "s", user: "u" }, bg.fromExt);
+  assert.deepEqual([later.ok, later.down, later.busy, bg.fetchCalls.length], [false, true, false, 0]);
+  inWorker(bg, "freeDownUntil = Date.now() - 1");
+  bg.sandbox.__fetchImpl = freeOK("Back again");
+  const back = await bg.send({ type: "LLM", system: "s", user: "u" }, bg.fromExt);
+  assert.deepEqual([back.ok, back.text, bg.fetchCalls.length], [true, "Back again", 1], "after the pause it is tried again");
 });
-test("Updating from v0.5 moves 'no AI' to Automatic once, and leaves a chosen AI alone", async () => {
-  for (const [before, after] of [["none", "auto"], ["gemini", "gemini"], ["chrome", "chrome"]]) {
+
+test("Chrome's on-device AI comes first when this computer has it, and the free AI isn't called", async () => {
+  const bg = await freshBg();
+  const seen = [];
+  bg.sandbox.LanguageModel = ONDEVICE("Local prompt", seen);
+  const r = await bg.send({ type: "LLM", system: "sys", user: "my request" }, bg.fromExt);
+  assert.deepEqual([r.ok, r.text, r.model, r.via], [true, "Local prompt", "Chrome's built-in AI", "chrome"]);
+  assert.deepEqual(seen, [{ system: "sys", user: "my request" }]);
+  assert.equal(bg.fetchCalls.length, 0, "nothing left the computer");
+  assert.equal((await bg.send({ type: "AI_STATUS" }, bg.fromExt)).engine, "builtin");
+});
+
+test("Updating moves 'no AI' to Automatic once, moves an old keyed AI to Automatic, and leaves Chrome's AI alone", async () => {
+  for (const [before, after] of [["none", "auto"], ["gemini", "auto"], ["anthropic", "auto"], ["openai", "auto"], ["chrome", "chrome"]]) {
     const bg = loadBackground();
-    bg.storage._seed({ pepper_schema: 2, pepper_settings: { enabled: true, provider: before }, pepper_profile: { answers: { name: "Maya", q3: "student", q1: ["ChatGPT"], q2: ["Writing"], focus: "morning" }, completed: true }, pepper_history: [] });
-    await bg.install({ reason: "update", previousVersion: "0.5.1" });
+    bg.storage._seed({ pepper_schema: 2, pepper_settings: { enabled: true, provider: before, hasKey: before !== "none", keyHint: "\u20261234", model: "m" }, pepper_profile: { answers: { name: "Maya", q3: "student", q1: ["ChatGPT"], q2: ["Writing"], focus: "morning" }, completed: true }, pepper_history: [] });
+    await bg.install({ reason: "update", previousVersion: "0.6.0" });
     await bg.settle();
-    assert.equal(bg.storage._raw().pepper_settings.provider, after, before);
+    const st = bg.storage._raw().pepper_settings;
+    assert.equal(st.provider, after, before);
+    for (const k of ["apiKey", "hasKey", "keyHint", "model"]) assert.ok(!(k in st), `${before}: ${k} is gone`);
   }
 });
 
-test("The key is kept in the worker's vault, never in storage web pages' scripts can read, and isn't exported", async () => {
-  const bg = await freshBg();
-  await bg.send({ type: "SET_KEY", provider: "anthropic", apiKey: "sk-secret-123456" }, bg.fromExt);
-  const all = await bg.storage.get(null);
-  assert.ok(!JSON.stringify(all).includes("sk-secret"), "nothing in chrome.storage holds the key");
-  assert.deepEqual([all.pepper_settings.hasKey, all.pepper_settings.keyHint], [true, "…3456"]);
-  assert.equal(bg.vault().apiKey, "sk-secret-123456");
-  // and a settings write can't smuggle a key into storage
-  await bg.send({ type: "STORE", op: { op: "objPatch", key: "pepper_settings", patch: { apiKey: "sk-smuggled" } } }, bg.fromExt);
-  assert.ok(!JSON.stringify(await bg.storage.get(null)).includes("sk-smuggled"));
-  assert.equal(await bg.send({ type: "SET_KEY", provider: "anthropic", apiKey: "x" }, bg.fromPage("example.com")), "NO_RESPONSE", "pages can't set the key");
-  await bg.send({ type: "SET_KEY", provider: "none" }, bg.fromExt);
-  assert.equal(bg.vault().apiKey, undefined, "removing the key deletes it");
-  assert.equal((await bg.storage.get("pepper_settings")).pepper_settings.hasKey, false);
+test("No key is ever kept: one left by an old version is deleted from storage and the vault, on update and on every start", async () => {
+  const bg = loadBackground();
+  bg.storage._seed({ pepper_schema: 2, pepper_settings: { enabled: true, provider: "gemini", apiKey: "AIza-old-key-1234" }, pepper_profile: { answers: { name: "Maya", q1: ["ChatGPT"], q2: ["Writing"], focus: "morning" }, completed: true }, pepper_history: [] });
+  await bg.install({ reason: "update", previousVersion: "0.6.0" });
+  await bg.settle();
+  assert.ok(!JSON.stringify(await bg.storage.get(null)).includes("AIza-old-key"), "gone from chrome.storage");
+  assert.equal(bg.vault().apiKey, undefined, "never moved into the vault");
+  // a key an old version left in the vault itself is deleted the next time the browser starts
+  await inWorker(bg, 'Vault.set("apiKey", "sk-left-in-vault-1234").then(() => Vault.set("keyProvider", "openai"))');
+  assert.equal(bg.vault().apiKey, "sk-left-in-vault-1234");
+  await Promise.all(bg.listeners.startup.map(f => f()));
+  await bg.settle();
+  assert.deepEqual([bg.vault().apiKey, bg.vault().keyProvider], [undefined, undefined]);
+  // and a settings write can't add one
+  await bg.send({ type: "STORE", op: { op: "objPatch", key: "pepper_settings", patch: { apiKey: "sk-smuggled", hasKey: true, provider: "openai" } } }, bg.fromExt);
+  const st = (await bg.storage.get("pepper_settings")).pepper_settings;
+  assert.ok(!JSON.stringify(st).includes("sk-smuggled"));
+  assert.deepEqual([st.provider, "hasKey" in st], ["auto", false], "an unknown AI becomes Automatic");
   const src = require("fs").readFileSync(require("path").join(__dirname, "../../pepper-extension/dashboard.js"), "utf8");
-  assert.match(src, /delete s\.pepper_settings;/);
+  assert.match(src, /delete s\.pepper_settings;/, "settings aren't exported");
+});
+
+test("The privacy gate: text that looks like a key, password or card number never goes to the free AI; Chrome's AI may still read it", async () => {
+  const bg = await freshBg();
+  bg.sandbox.__fetchImpl = freeOK("should not be used");
+  const key = ["sk", "proj", "A1b2C3d4E5f6G7h8I9j0K1l2"].join("-"); // built at run time: no key-shaped string in the repo
+  for (const [user, what] of [[`fix this: OPENAI=${key}`, "an API key or token"], ["my password is hunter22, make it a poem", "a password"], ["card 4111 1111 1111 1111 exp 12/29", "a card number"]]) {
+    inWorker(bg, "freeUntil = 0");
+    const r = await bg.send({ type: "LLM", system: "s", user }, bg.fromExt);
+    assert.deepEqual([r.ok, r.error, r.secret, r.via], [false, "SECRET", what, "free"], user);
+  }
+  assert.equal(bg.fetchCalls.length, 0, "nothing was sent to the free AI");
+  // a question about passwords is fine
+  const ok = await bg.send({ type: "LLM", system: "s", user: "How do I make a strong password?" }, bg.fromExt);
+  assert.equal(ok.ok, true); assert.equal(bg.fetchCalls.length, 1);
+  // on-device AI may still read it: it never leaves the computer
+  bg.sandbox.LanguageModel = ONDEVICE("Local answer");
+  const local = await bg.send({ type: "LLM", system: "s", user: "my password is hunter22" }, bg.fromExt);
+  assert.deepEqual([local.ok, local.via], [true, "chrome"]);
+});
+
+test("localOnly (finding facts in the history) never reaches the free AI", async () => {
+  const bg = await freshBg();
+  bg.sandbox.__fetchImpl = freeOK("facts");
+  const r = await bg.send({ type: "LLM", system: "s", user: "history", localOnly: true }, bg.fromExt);
+  assert.deepEqual([r.ok, r.error, bg.fetchCalls.length], [false, "NO_AI", 0]);
+  bg.sandbox.LanguageModel = ONDEVICE("- likes curry");
+  const l = await bg.send({ type: "LLM", system: "s", user: "history", localOnly: true }, bg.fromExt);
+  assert.deepEqual([l.ok, l.text, bg.fetchCalls.length], [true, "- likes curry", 0]);
 });
 
 test("WIPE from an extension page clears everything and restores safe defaults", async () => {
@@ -216,25 +277,6 @@ test("WIPE from an extension page clears everything and restores safe defaults",
   await bg.send({ type: "STORE", op: { op: "listAdd", key: "pepper_history", item: rec("claude.ai") } }, bg.fromPage("claude.ai"));
   await bg.send({ type: "WIPE" }, bg.fromExt);
   const d = bg.storage._raw();
-  assert.deepEqual(d.pepper_history, []); assert.deepEqual(d.pepper_consent, C.defaultConsent()); assert.equal(d.pepper_settings.hasKey, false);
-});
-
-test("Gemini thinks normally; a busy model gets one retry, then the next-best model; a wrong key isn't retried", async () => {
-  const bg = await freshBg();
-  await bg.send({ type: "SET_KEY", provider: "gemini", apiKey: "AIza-test-123456" }, bg.fromExt);
-  bg.sandbox.__fetchImpl = async (url) => /gemini-flash-latest:/.test(url)
-    ? { ok: false, status: 503, json: async () => ({ error: { message: "The model is overloaded." } }) }
-    : { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: "Better prompt" }] } }] }) };
-  const r = await bg.send({ type: "LLM", system: "s", user: "u" }, bg.fromExt);
-  assert.deepEqual([r.ok, r.text, r.model], [true, "Better prompt", "gemini-2.5-flash"], "the stronger fallback before the lite ones");
-  assert.equal(bg.fetchCalls.filter(c => /gemini-flash-latest:/.test(c.url)).length, 2, "the chosen model gets one retry");
-  assert.equal(JSON.parse(bg.fetchCalls[0].init.body).generationConfig.thinkingConfig, undefined, "thinking isn't switched off");
-  bg.fetchCalls.length = 0;
-  await bg.send({ type: "LLM", system: "s", user: "u" }, bg.fromExt);
-  assert.match(bg.fetchCalls[0].url, /gemini-2\.5-flash:/, "a model that was just busy is tried last for a minute");
-  bg.fetchCalls.length = 0;
-  bg.sandbox.__fetchImpl = async () => ({ ok: false, status: 400, json: async () => ({ error: { message: "API key not valid." } }) });
-  const bad = await bg.send({ type: "LLM", system: "s", user: "u" }, bg.fromExt);
-  assert.equal(bad.error, "API key not valid.");
-  assert.equal(bg.fetchCalls.length, 1, "no point retrying a wrong key");
+  assert.deepEqual(d.pepper_history, []); assert.deepEqual(d.pepper_consent, C.defaultConsent());
+  assert.equal(d.pepper_settings.provider, "auto"); assert.ok(!("hasKey" in d.pepper_settings));
 });

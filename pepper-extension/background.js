@@ -1,8 +1,8 @@
 /* ==========================================================================
-   Pepper — The Personal AI Prompter · background worker (v0.4)
-   - The only module with network access: the three key providers, the free AI used by
-     Automatic mode, and Chrome's built-in on-device AI.
-   - The only module that reads the vault (API key, file contents).
+   Pepper — The Personal AI Prompter · background worker
+   - The only module with network access: Chrome's built-in on-device AI and the free AI used by
+     Automatic mode. Pepper never asks for, stores or sends an API key.
+   - The only module that reads the vault (file contents).
    - Every list write from every tab goes through one serialized queue, so two
      tabs never overwrite each other; consent is re-checked before any record
      from a web page is stored, and web pages may only make whitelisted writes.
@@ -30,9 +30,9 @@ const DEFAULT_MEMORIES = [
   { id: "default-1", text: "I write in a plain, humanized tone with no dashes", active: false }
 ];
 
-/* ---------- the vault: the API key and file contents, in an IndexedDB only Pepper's own pages
-   and worker can open. chrome.storage.local is readable by content scripts, so secrets and
-   big blobs don't go there (and blobs there would be broadcast to every tab on each change). ---------- */
+/* ---------- the vault: file contents, in an IndexedDB only Pepper's own pages and worker can
+   open. chrome.storage.local is readable by content scripts, so private file text and big blobs
+   don't go there (and blobs there would be broadcast to every tab on each change). ---------- */
 const Vault = (() => {
   let opening = null;
   const open = () => opening || (opening = new Promise((resolve, reject) => {
@@ -59,36 +59,28 @@ const Vault = (() => {
     clear: () => run("readwrite", s => s.clear())
   };
 })();
-const keyHint = (k) => (k && k.length > 8 ? "…" + k.slice(-4) : "");
-/** A key belongs to one provider: switching provider without a new key drops it, so an Anthropic
-    key is never sent to OpenAI (or the other way round). */
-const KEY_PROVIDERS = ["anthropic", "openai", "gemini"];
-async function setKey(provider, apiKey) {
-  const p = KEY_PROVIDERS.includes(provider) || ["chrome", "auto", "none"].includes(provider) ? provider : "auto";
-  const key = String(apiKey || "").trim();
-  if (key && KEY_PROVIDERS.includes(p)) {
-    await Vault.set("apiKey", key);
-    await Vault.set("keyProvider", p);
-    return storeOp({ op: "objPatch", key: "pepper_settings", patch: { provider: p, hasKey: true, keyHint: keyHint(key) } }, false);
-  }
-  const owner = await Vault.get("keyProvider").catch(() => null);
-  if (!KEY_PROVIDERS.includes(p) || (owner && owner !== p)) {
-    await Vault.del("apiKey"); await Vault.del("keyProvider");
-    return storeOp({ op: "objPatch", key: "pepper_settings", patch: { provider: p, hasKey: false, keyHint: "" } }, false);
-  }
-  return storeOp({ op: "objPatch", key: "pepper_settings", patch: { provider: p } }, false);
+/* ---------- which AI: no API keys. Chrome's on-device AI, the free AI (Automatic), or none. ---------- */
+const PROVIDER_IDS = ["auto", "chrome", "none"];
+// Versions up to 0.6 could use the user's own Gemini, Claude or OpenAI key. Those are gone.
+const OLD_KEYED = ["anthropic", "openai", "gemini"];
+const KEY_FIELDS = ["apiKey", "hasKey", "keyHint", "model"];
+const providerOf = (p) => PROVIDER_IDS.includes(p) ? p : "auto";
+async function setProvider(provider) {
+  await Vault.del("apiKey").catch(() => {}); await Vault.del("keyProvider").catch(() => {});
+  return storeOp({ op: "objPatch", key: "pepper_settings", patch: { provider: providerOf(provider) } }, false);
 }
-/** Moves a key or file contents left in chrome.storage by earlier versions into the vault. */
-async function moveSecretsToVault() {
+/** Deletes any API key an earlier version kept (in storage or the vault) and moves a keyed choice
+    to Automatic. Also moves file contents left in chrome.storage by earlier versions into the vault. */
+async function forgetKeysAndMoveFiles() {
   return locked(async () => {
     const all = await chrome.storage.local.get(null);
     const st = all.pepper_settings;
-    if (st && "apiKey" in st) {
-      if (st.apiKey) { await Vault.set("apiKey", st.apiKey); await Vault.set("keyProvider", st.provider || "anthropic"); }
-      const next = { ...st, hasKey: !!st.apiKey || !!st.hasKey, keyHint: st.apiKey ? keyHint(st.apiKey) : (st.keyHint || "") };
-      delete next.apiKey;
+    if (st && (KEY_FIELDS.some(k => k in st) || OLD_KEYED.includes(st.provider))) {
+      const next = { ...st, provider: OLD_KEYED.includes(st.provider) ? "auto" : st.provider };
+      for (const k of KEY_FIELDS) delete next[k];
       await chrome.storage.local.set({ pepper_settings: next });
     }
+    await Vault.del("apiKey"); await Vault.del("keyProvider");
     const blobs = Object.keys(all).filter(k => k.startsWith("pepper_blob_"));
     for (const k of blobs) await Vault.set(k, all[k]);
     if (blobs.length) await chrome.storage.local.remove(blobs);
@@ -124,19 +116,19 @@ chrome.runtime.onInstalled.addListener(async (details) => {
       chrome.tabs.create({ url: chrome.runtime.getURL("onboarding.html") + (update ? "#update" : "") });
     }
   });
-  await moveSecretsToVault().catch(e => console.warn("Pepper: couldn't move secrets to the vault", e));
+  await forgetKeysAndMoveFiles().catch(e => console.warn("Pepper: couldn't tidy old keys and files", e));
   setupMenus();
   await syncFloating();
   await syncReminders();
 });
 chrome.runtime.onStartup.addListener(async () => {
-  await moveSecretsToVault().catch(e => console.warn("Pepper: couldn't move secrets to the vault", e));
+  await forgetKeysAndMoveFiles().catch(e => console.warn("Pepper: couldn't tidy old keys and files", e));
   await syncFloating(); await syncReminders();
 });
 
 function freshData() {
   return {
-    pepper_settings: { enabled: true, minChars: 6, provider: "auto", aiDefaulted: true, hasKey: false, keyHint: "", model: "", onboarded: false,
+    pepper_settings: { enabled: true, minChars: 6, provider: "auto", aiDefaulted: true, onboarded: false,
       floating: null, features: A.defaultFeatures(), selectionButton: true },
     pepper_memories: DEFAULT_MEMORIES.map(m => ({ ...m })), pepper_history: [], pepper_profile: { answers: {}, completed: false },
     pepper_pocket: [], pepper_details: {}, pepper_reminders: [], pepper_projects: [], pepper_saved_prompts: [],
@@ -203,8 +195,14 @@ async function storeOp(op, fromContent) {
   const known = LIST_KEYS.includes(op.key) || OBJ_KEYS.includes(op.key) || VALUE_KEYS.includes(op.key);
   if (!known) return { ok: false, error: "Unknown key" };
   if (op.key === "pepper_settings") {
-    // The key lives in the vault (setKey); it never goes into storage that web pages' scripts can read.
-    const strip = (o) => { if (!o || typeof o !== "object") return o; const c = { ...o }; delete c.apiKey; return c; };
+    // Pepper keeps no API key: a settings write can't add one, and the AI choice is always a known one.
+    const strip = (o) => {
+      if (!o || typeof o !== "object") return o;
+      const c = { ...o };
+      for (const k of KEY_FIELDS) delete c[k];
+      if ("provider" in c) c.provider = providerOf(c.provider);
+      return c;
+    };
     op = { ...op, patch: strip(op.patch), value: strip(op.value) };
   }
   if (fromContent) {
@@ -502,7 +500,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
   switch (msg.type) {
     case "OPEN_PAGE": openPage(msg.page, msg.hash); sendResponse({ ok: true }); return;
-    case "LLM": return reply(callLLM(msg.system, msg.user, msg.maxTokens || 3000, msg.budgetMs));
+    case "LLM": return reply(callLLM(msg.system, msg.user, msg.maxTokens || 3000, msg.budgetMs, !!msg.localOnly));
     case "AI_STATUS": return reply(aiStatus());
     case "STORE": return reply(storeOp(msg.op || {}, fromContent));
     case "POCKET_ADD_FILE": return reply(pocketAddFile(msg, fromContent));
@@ -513,23 +511,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (fromContent) return; // everything below is for Pepper's own pages
   switch (msg.type) {
     case "POCKET_REMOVE": return reply(pocketRemove(msg.ids || [msg.id]));
-    case "SET_KEY": return reply(setKey(msg.provider, msg.apiKey));
+    case "SET_PROVIDER": return reply(setProvider(msg.provider));
     case "LEARNING_RESET": return reply(learningReset(String(msg.projectType || "General")));
     case "RECOMPUTE": return reply(locked(recomputeLearning).then(() => ({ ok: true })));
     case "SYNC": return reply(Promise.all([syncFloating(), syncReminders()]).then(([f, r]) => ({ ok: true, floating: f.active, reminders: r.count })));
     case "SUMMON": return reply(chrome.tabs.get(msg.tabId).then(t => summon(t, { type: "OPEN_PANEL", tab: msg.tab })));
     case "REMINDER_TEST": return reply(fireReminder("test", true));
     case "WIPE": return reply(locked(async () => {
-      const keep = msg.keepKey ? (await chrome.storage.local.get("pepper_settings")).pepper_settings : null;
-      const key = keep && keep.hasKey ? await Vault.get("apiKey") : null;
-      const owner = key ? await Vault.get("keyProvider") : null;
       await chrome.storage.local.clear();
       await Vault.clear();
       const data = freshData();
-      if (key) {
-        await Vault.set("apiKey", key); await Vault.set("keyProvider", owner || keep.provider);
-        Object.assign(data.pepper_settings, { provider: keep.provider, hasKey: true, keyHint: keep.keyHint, model: keep.model });
-      }
       await chrome.storage.local.set(data);
       await chrome.alarms.clearAll();
       return { ok: true };
@@ -554,94 +545,31 @@ async function viaOffscreen(msg) {
 const LocalAI = self.PepperLocalAI;
 const builtinStatus = async () => self.LanguageModel ? LocalAI.status() : ((await viaOffscreen({ type: "LOCAL_AI_STATUS" })).status || "unavailable");
 const callBuiltin = (system, user) => self.LanguageModel ? LocalAI.run(system, user) : viaOffscreen({ type: "LOCAL_AI", system, user });
-/** Which AI writes prompts right now: "key" (the user's provider), "builtin", or "none". */
+/** Which AI writes prompts right now: "builtin" (Chrome's on-device AI), "free" (the free AI), or "none". */
 async function aiStatus() {
   const { pepper_settings = {} } = await chrome.storage.local.get("pepper_settings");
-  const provider = pepper_settings.provider || "auto";
-  const keyed = KEY_PROVIDERS.includes(provider) && !!pepper_settings.hasKey;
+  const provider = providerOf(pepper_settings.provider);
   if (provider === "none") return { ok: true, provider, engine: "none", builtin: "skipped" };
-  const builtin = keyed ? "skipped" : await builtinStatus();
-  const engine = keyed ? "key" : builtin === "available" ? "builtin" : provider === "auto" ? "free" : "none";
+  const builtin = await builtinStatus();
+  const engine = builtin === "available" ? "builtin" : provider === "auto" ? "free" : "none";
   return { ok: true, provider, engine, builtin };
 }
 
-/* ---------- model calls (four hosts; a key is never logged or returned) ---------- */
-// Busy or overloaded answers are worth another try; Gemini also has other models to fall back on, best first.
+/* ---------- model calls: two hosts, no keys ---------- */
+// Busy or overloaded answers can work on another try later.
 const RETRYABLE = (st) => st === 408 || st === 429 || st === 500 || st === 502 || st === 503 || st === 504 || st === 529;
-const GEMINI_FALLBACKS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"];
-const pause = (ms) => new Promise(r => setTimeout(r, ms));
-const busyUntil = new Map(); // model -> time until which it's tried last, after it said it was busy
-
-async function callProvider(provider, model, apiKey, system, user, maxTokens, signal) {
-  let res, data;
-  if (provider === "anthropic") {
-    res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST", signal,
-      headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01",
-        "anthropic-dangerous-direct-browser-access": "true" },
-      body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] })
-    });
-    data = await res.json().catch(() => ({}));
-    if (!res.ok) return { ok: false, error: (data.error && data.error.message) || ("HTTP " + res.status), status: res.status };
-    return { ok: true, model, text: (data.content || []).map(b => b.text || "").join("\n").trim() };
-  }
-  if (provider === "openai") {
-    res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST", signal,
-      headers: { "content-type": "application/json", "authorization": "Bearer " + apiKey },
-      body: JSON.stringify({ model, max_completion_tokens: Math.max(maxTokens, 4000),
-        messages: [{ role: "system", content: system }, { role: "user", content: user }] })
-    });
-    data = await res.json().catch(() => ({}));
-    if (!res.ok) return { ok: false, error: (data.error && data.error.message) || ("HTTP " + res.status), status: res.status };
-    return { ok: true, model, text: ((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "").trim() };
-  }
-  if (provider === "gemini") {
-    // The model thinks as long as it likes: that thinking is what makes the rewrite smart.
-    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST", signal,
-      headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }],
-        generationConfig: { maxOutputTokens: Math.max(maxTokens, 8192) } })
-    });
-    data = await res.json().catch(() => ({}));
-    if (!res.ok) return { ok: false, error: (data.error && data.error.message) || ("HTTP " + res.status), status: res.status };
-    const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
-    const text = parts.filter(x => !x.thought).map(x => x.text || "").join("").trim();
-    return text ? { ok: true, model, text } : { ok: false, error: "The model sent back an empty answer.", status: 503 };
-  }
-  return { ok: false, error: "Unknown provider" };
-}
-
-/** The user's own provider: the chosen model gets one retry when busy, then Gemini's other models, best first. */
-async function callKeyed(provider, apiKey, model, system, user, maxTokens, deadline) {
-  const all = provider === "gemini" ? [...new Set([model, ...GEMINI_FALLBACKS])] : [model];
-  const now = Date.now();
-  const models = [...all.filter(m => !(busyUntil.get(m) > now)), ...all.filter(m => busyUntil.get(m) > now)];
-  let last = { ok: false, error: "No reply" };
-  for (let i = 0; i < models.length && Date.now() < deadline - 2000; i++) {
-    for (let attempt = 0; attempt < (i === 0 ? 2 : 1) && Date.now() < deadline - 2000; attempt++) {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), Math.min(30000, deadline - Date.now()));
-      try { last = await callProvider(provider, models[i], apiKey, system, user, maxTokens, ctrl.signal); }
-      catch (e) { last = { ok: false, error: e.name === "AbortError" ? "The model took too long to answer." : "Couldn't reach the provider: " + (e.message || String(e)), status: e.name === "AbortError" ? 408 : 0 }; }
-      finally { clearTimeout(timer); }
-      if (last.ok) { busyUntil.delete(models[i]); return last; }
-      if (RETRYABLE(last.status)) busyUntil.set(models[i], Date.now() + 60000);
-      if (!RETRYABLE(last.status) && last.status !== 0) break; // a wrong key or a bad request won't fix itself
-      if (attempt === 0) await pause(600);
-    }
-    if (last.status && !RETRYABLE(last.status) && last.status !== 404) break; // a missing model moves on to the next one
-  }
-  return { ...last, busy: RETRYABLE(last.status), via: provider };
-}
 
 /* The free AI for Automatic mode: no key, no account (Pollinations' anonymous tier, one answer every
    45 seconds per connection). Attached file text is never sent to it, and requests are marked private. */
-let freeUntil = 0;
+let freeUntil = 0, freeDownUntil = 0;
 const FREE_LIMIT = "The free AI allows one answer every 45 seconds.";
+// A refusal that isn't about load (a withdrawn model, a changed API) won't fix itself in seconds, so the free
+// AI is left alone for ten minutes and each rewrite doesn't wait on it. (On 2026-12-17 its only anonymous model
+// refused every request with HTTP 400.)
+const FREE_DOWN_MS = 10 * 60 * 1000;
 const withoutFiles = (user) => String(user).replace(/<file name="([^"]*)">[\s\S]*?<\/file>/g, '<file name="$1">(file text isn\'t shared with the free AI)</file>');
 async function callFree(system, user, deadline) {
+  if (Date.now() < freeDownUntil) return { ok: false, error: "The free AI isn't working right now.", status: 503, busy: false, down: true, via: "free" };
   if (Date.now() < freeUntil) return { ok: false, error: FREE_LIMIT, status: 429, busy: true, via: "free" };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), Math.max(3000, Math.min(30000, deadline - Date.now())));
@@ -656,7 +584,11 @@ async function callFree(system, user, deadline) {
       freeUntil = Date.now() + wait * 1000;
       return { ok: false, error: FREE_LIMIT, status: 429, busy: true, via: "free" };
     }
-    if (!res.ok) return { ok: false, error: (data.error && data.error.message) || ("HTTP " + res.status), status: res.status, busy: RETRYABLE(res.status), via: "free" };
+    if (!res.ok) {
+      if (!RETRYABLE(res.status)) freeDownUntil = Date.now() + FREE_DOWN_MS;
+      return { ok: false, error: (data.error && data.error.message) || ("HTTP " + res.status), status: res.status, busy: RETRYABLE(res.status), down: !RETRYABLE(res.status), via: "free" };
+    }
+    freeDownUntil = 0;
     freeUntil = Date.now() + 45000; // its limit: the next ask within 45 s goes straight to Pepper's own writer
     const text = ((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "").trim();
     return text ? { ok: true, model: "the free AI", text, via: "free" } : { ok: false, error: "The free AI sent back an empty answer.", status: 503, busy: true, via: "free" };
@@ -667,35 +599,24 @@ async function callFree(system, user, deadline) {
 
 /**
  * Which AI answers: "auto" (the default) uses Chrome's on-device AI when this computer has it, else the
- * free AI; a chosen provider uses the user's key (a key only ever goes to the provider it was saved for),
- * falling back only to the on-device AI, never to the free one; "none" means Pepper's own writer only.
+ * free AI; "chrome" uses the on-device AI only; "none" means Pepper's own writer only.
+ * localOnly (finding facts in the history) never leaves this computer.
+ * Gate: the free AI is a service on the internet, so text that looks like a password, key, card or ID
+ * number is never sent to it. The caller gets SECRET and Pepper writes the prompt itself.
  */
-async function callLLM(system, user, maxTokens, budgetMs) {
+async function callLLM(system, user, maxTokens, budgetMs, localOnly) {
   const { pepper_settings = {} } = await chrome.storage.local.get("pepper_settings");
-  const provider = pepper_settings.provider || "auto";
+  const provider = providerOf(pepper_settings.provider);
   if (provider === "none") return { ok: false, error: "NO_AI" };
   const deadline = Date.now() + Math.max(5000, Math.min(budgetMs || 40000, 45000));
-  const onDevice = async () => {
-    if (pepper_settings.builtin === false) return null;
-    const r = await callBuiltin(system, user);
-    return r.ok || r.error !== "NO_AI" ? r : null;
-  };
   let last = null;
-  if (KEY_PROVIDERS.includes(provider)) {
-    const apiKey = await Vault.get("apiKey").catch(() => null);
-    const owner = apiKey ? await Vault.get("keyProvider").catch(() => null) : null;
-    if (apiKey && (!owner || owner === provider)) {
-      const model = (pepper_settings.model || "").trim().replace(/^models\//, "") || C.DEFAULT_MODELS[provider];
-      last = await callKeyed(provider, apiKey, model, system, user, maxTokens, deadline);
-      if (last.ok) return last;
-    }
+  if (pepper_settings.builtin !== false) {
+    const b = await callBuiltin(system, user);
+    if (b.ok) return { ...b, via: "chrome" };
+    if (b.error !== "NO_AI") last = { ...b, via: "chrome" };
   }
-  const b = await onDevice();
-  if (b && b.ok) return b;
-  if (provider === "auto") {
-    const f = await callFree(system, user, deadline);
-    if (f.ok) return f;
-    last = last || f;
-  }
-  return last || (b && !b.ok ? b : { ok: false, error: KEY_PROVIDERS.includes(provider) ? "NO_KEY" : "NO_AI" });
+  if (provider !== "auto" || localOnly) return last || { ok: false, error: "NO_AI" };
+  const secret = C.secretIn(user);
+  if (secret) return { ok: false, error: "SECRET", secret, via: "free" };
+  return callFree(system, user, deadline);
 }

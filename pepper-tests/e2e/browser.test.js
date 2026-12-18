@@ -6,10 +6,12 @@ const path = require("path");
 const { launch, IS_EDGE } = require("./harness.js");
 const SHOTS = path.join(__dirname, "shots");
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
+// Waits for a condition and FAILS if it never holds. (Until 0.7 this returned quietly on timeout,
+// so a wait for the wrong text passed anyway; see FRICTIONAL.md, 2026-12-17.)
 async function until(fn, ms = 8000, step = 100) {
   const t0 = Date.now(); let v;
   while (Date.now() - t0 < ms) { v = await fn(); if (v) return v; await wait(step); }
-  return v;
+  throw new Error(`until: still not true after ${ms} ms: ${String(fn).replace(/\s+/g, " ").slice(0, 160)}`);
 }
 const hostBox = (p) => p.evaluate(() => { const h = document.getElementById("pepper-host"); if (!h) return null; const r = h.getBoundingClientRect(); return { w: r.width, h: r.height }; });
 
@@ -104,13 +106,14 @@ test("panel flows (open-root test copy)", { timeout: 180000 }, async (t) => {
   let apiReply = "ROLE\nYou are a career coach.\n\nCONTEXT\nI'm a graduate student in software.\n\nTASK\nWrite a cover letter for the Stripe new-grad SWE role.\n\nCONSTRAINTS\n- Professional tone.\n\nOUTPUT FORMAT\nThree paragraphs.\n\nSUCCESS CRITERIA\n- A recruiter sees the fit fast.\n===ASSUMPTIONS===\n- I am applying for roles in the United States.\n- I graduate in May 2027.";
   const { ctx, storage, sw, extId } = await launch({ open: true, onApi: async (route) => {
     const body = JSON.parse(route.request().postData() || "{}");
-    apiCalls.push({ url: route.request().url(), headers: route.request().headers(), body });
+    const msgs = body.messages || [];
+    apiCalls.push({ url: route.request().url(), headers: route.request().headers(), body, system: (msgs[0] || {}).content || "", user: (msgs[1] || {}).content || "" });
     if (apiDelay) await new Promise(r => setTimeout(r, apiDelay));
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ content: [{ type: "text", text: apiReply }] }) });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ choices: [{ message: { content: apiReply } }] }) });
   } });
   const P = (p, sel) => p.locator("#pepper-host").locator(sel);
   try {
-    // No AI at first (the checks below are about Pepper's own writer); a key is added later on.
+    // No AI at first (the checks below are about Pepper's own writer); the free AI is turned on later.
     await storage.completeSetup({ q3: "graduate student", q4: "software", q6: "Professional", q7: "Beginner", q13: "no em dashes", q14: "recruiters", q15: "Light touch" }, { provider: "none" });
     await storage.consent("chatgpt", true); await storage.consent("claude", true); await storage.consent("copilot", true);
     const gpt = await ctx.newPage(); await gpt.goto("https://chatgpt.com/"); await gpt.waitForTimeout(1200);
@@ -202,14 +205,13 @@ test("panel flows (open-root test copy)", { timeout: 180000 }, async (t) => {
       await gpt.reload(); await gpt.waitForTimeout(1200);
     });
 
-    await t.test("model path: request goes to the provider with files as data; assumptions shown, never inserted", async () => {
+    await t.test("model path: the request goes to the free AI with no key, with file names but never file text; a made-up claim about the user is taken out; assumptions shown, never inserted", async () => {
       await storage.set({
         pepper_pocket: [{ id: "f1", kind: "file", name: "resume.txt", text: "Built a payments ledger at Acme in Rust.", size: 39, hasBlob: false }],
         pepper_projects: [{ id: "p1", name: "Jobs 2026", type: "Job applications", description: "New-grad SWE roles", fileIds: ["f1"] }],
         pepper_active_project: "p1"
       });
-      await storage.setKey("anthropic", "sk-ant-test");
-      assert.ok(!JSON.stringify(await storage.get("pepper_settings")).includes("sk-ant-test"), "the key isn't in storage web pages' scripts can read");
+      await storage.useFreeAI();
       await wait(400);
       await P(gpt, "#orb").click();
       if (await P(gpt, "#result").isVisible()) await P(gpt, "#back").click();
@@ -218,27 +220,36 @@ test("panel flows (open-root test copy)", { timeout: 180000 }, async (t) => {
       await until(async () => (await P(gpt, "#engine").textContent()).startsWith("Written by"));
       assert.equal(apiCalls.length, 1, "one call");
       const call = apiCalls[0];
-      assert.equal(new URL(call.url).host, "api.anthropic.com");
-      assert.equal(call.headers["x-api-key"], "sk-ant-test");
-      assert.ok(!call.body.system.includes("payments ledger"), "file text not in system prompt");
-      assert.match(call.body.messages[0].content, /<file name="resume.txt">\nBuilt a payments ledger at Acme in Rust.\n<\/file>/);
-      assert.match(call.body.system, /Keep the rewrite under 250 words/, "Q15 Light tier");
-      assert.match(call.body.system, /about to send a message to ChatGPT/);
-      assert.match(call.body.messages[0].content, /<rough>\nwrite a cover letter for the Stripe new-grad SWE role\n<\/rough>/);
+      assert.equal(new URL(call.url).host, "text.pollinations.ai");
+      assert.ok(!Object.keys(call.headers).some(h => /api-key|authorization/i.test(h)), "no key or auth header: Pepper has no key");
+      assert.equal(call.body.private, true, "marked private");
+      assert.ok(!call.system.includes("payments ledger"), "file text not in system prompt");
+      assert.ok(!call.user.includes("payments ledger"), "file text never goes to the free AI");
+      assert.match(call.user, /<file name="resume.txt">\(file text isn't shared with the free AI\)<\/file>/);
+      assert.match(call.system, /Keep the rewrite under 250 words/, "Q15 Light tier");
+      assert.match(call.system, /about to send a message to ChatGPT/);
+      assert.match(call.user, /<rough>\nwrite a cover letter for the Stripe new-grad SWE role\n<\/rough>/);
+      // The AI's reply says "I'm a graduate student in software." The user never typed that (and Pepper never
+      // told the AI who they are), so it is taken out of the prompt and offered as an assumption instead.
       const assume = await P(gpt, "#assume .as input").evaluateAll(els => els.map(e => e.value));
-      assert.deepEqual(assume, ["I am applying for roles in the United States.", "I graduate in May 2027."]);
-      assert.ok(!(await P(gpt, "#prompt").innerText()).includes("United States"));
+      assert.deepEqual(assume, ["I'm a graduate student in software.", "I am applying for roles in the United States.", "I graduate in May 2027."]);
+      const shown = await P(gpt, "#prompt").innerText();
+      assert.ok(!shown.includes("graduate student"), "the made-up claim is not in the prompt");
+      assert.ok(!shown.includes("United States"));
+      assert.match(await P(gpt, "#engine").textContent(), /about you that you never typed, so I took it out/);
       assert.match(await P(gpt, "#filesUsed").textContent(), /resume.txt/);
       await gpt.screenshot({ path: path.join(SHOTS, "panel-result-model.png") });
-      // Add one assumption → it lands in CONTEXT; dismiss the other → never inserted
-      await P(gpt, '#assume .as[data-i="0"] button[data-a="add"]').click();
-      await P(gpt, '#assume .as[data-i="1"] button[data-a="dismiss"]').click();
+      // Add one assumption → it lands in CONTEXT; dismiss the others → never inserted
+      await P(gpt, '#assume .as[data-i="1"] button[data-a="add"]').click();
+      await P(gpt, '#assume .as[data-i="2"] button[data-a="dismiss"]').click();
+      await P(gpt, '#assume .as[data-i="0"] button[data-a="dismiss"]').click();
       await gpt.screenshot({ path: path.join(SHOTS, "panel-assumptions-resolved.png") });
       await gpt.evaluate(() => { document.getElementById("prompt-textarea").innerHTML = ""; });
       await P(gpt, "#insert").click(); await wait(300);
       const boxText = await gpt.evaluate(() => document.getElementById("prompt-textarea").innerText);
       assert.match(boxText, /CONTEXT[\s\S]*I am applying for roles in the United States\.[\s\S]*TASK/);
       assert.ok(!boxText.includes("May 2027"), "dismissed assumption not inserted");
+      assert.ok(!boxText.includes("graduate student"), "the dismissed made-up claim is not inserted");
       assert.ok(!boxText.includes("ASSUMPTIONS"));
       assert.match(boxText, /SOURCE FILES[\s\S]*<file name="resume.txt">/, "file text attached as data");
       await gpt.evaluate(() => { document.getElementById("prompt-textarea").innerHTML = ""; });
@@ -257,7 +268,7 @@ test("panel flows (open-root test copy)", { timeout: 180000 }, async (t) => {
       await P(gpt, "#imp").click();
       await until(async () => (await P(gpt, "#impText").textContent()) === "Undo", 5000);
       assert.equal(apiCalls.length, before + 1, "one call");
-      assert.match(apiCalls.at(-1).body.messages[0].content, /<rough>\nstudy plan algos exam\n<\/rough>/);
+      assert.match(apiCalls.at(-1).user, /<rough>\nstudy plan algos exam\n<\/rough>/);
       assert.match(await box.innerText(), /^Give me a 5-day study plan/);
       assert.ok(!/ASSUMPTIONS|UNDERSTOOD|WHY|You want a study plan/.test(await box.innerText()), "only the prompt goes in the box");
       await until(async () => /^Got it\. You want a study plan for your algorithms exam\./.test(await P(gpt, "#toast").textContent()), 2000);
@@ -297,7 +308,7 @@ test("panel flows (open-root test copy)", { timeout: 180000 }, async (t) => {
     });
 
     await t.test("M7 learned lens is preselected with the reason shown", async () => {
-      await storage.setKey("none");
+      await storage.noAI();
       const now = Date.now();
       const seed = [["role", 5], ["role", 5], ["auto", 3], ["auto", 2], ["clarify", 4]].map(([lens, rating], i) => ({
         id: "seed" + i, site: "chatgpt.com", assisted: true, lens, rating, projectType: "Job applications", raw: "seed " + i,
@@ -344,8 +355,7 @@ test("panel flows (open-root test copy)", { timeout: 180000 }, async (t) => {
       await pg.screenshot({ path: path.join(SHOTS, "dashboard-mobile.png"), fullPage: true });
       await pg.close();
     });
-    await t.test("N5 dashboard data controls: delete one, export without key, remove key, clear all", async () => {
-      await storage.setKey("anthropic", "sk-ant-SECRET-123");
+    await t.test("N5 dashboard data controls: delete one, export, clear all; no key field anywhere", async () => {
       const pg = await ctx.newPage();
       await pg.goto(`chrome-extension://${extId}/dashboard.html#history`); await pg.waitForTimeout(500);
       const before = (await storage.get("pepper_history")).length;
@@ -358,14 +368,10 @@ test("panel flows (open-root test copy)", { timeout: 180000 }, async (t) => {
       const [dl] = await Promise.all([pg.waitForEvent("download"), pg.click("#export")]);
       const file = await dl.path(); const text = require("fs").readFileSync(file, "utf8");
       const data = JSON.parse(text);
-      assert.ok(!text.includes("sk-ant-SECRET-123"), "key not in export");
       assert.ok(!("pepper_settings" in data));
       assert.equal(data.pepper_history.length, before - 1);
       pg.on("dialog", d => d.accept());
-      await pg.click("#removeKey");
-      await until(async () => (await storage.get("pepper_settings")).hasKey === false);
-      assert.equal((await storage.get("pepper_settings")).hasKey, false);
-      assert.equal(await sw.evaluate(() => Vault.get("apiKey")), undefined, "removed from the vault");
+      assert.equal(await pg.locator("#removeKey, #sKey, #sModel, input[type=password]").count(), 0, "no API key field or button: Pepper has no key");
       await pg.click("#clearHist");
       await until(async () => (await storage.get("pepper_history")).length === 0);
       assert.deepEqual(await storage.get("pepper_history"), []);

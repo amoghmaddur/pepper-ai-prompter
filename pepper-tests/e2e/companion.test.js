@@ -11,10 +11,12 @@ const path = require("path");
 const { launch, adopt } = require("./harness.js");
 const SHOTS = path.join(__dirname, "shots");
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
+// Waits for a condition and FAILS if it never holds. (Until 0.7 this returned quietly on timeout,
+// so a wait for the wrong text passed anyway; see FRICTIONAL.md, 2026-12-17.)
 async function until(fn, ms = 8000, step = 100) {
   const t0 = Date.now(); let v;
   while (Date.now() - t0 < ms) { v = await fn(); if (v) return v; await wait(step); }
-  return v;
+  throw new Error(`until: still not true after ${ms} ms: ${String(fn).replace(/\s+/g, " ").slice(0, 160)}`);
 }
 const P = (p, sel) => p.locator("#pepper-host").locator(sel);
 const hostWidth = (p) => p.evaluate(() => { const h = document.getElementById("pepper-host"); return h ? h.getBoundingClientRect().width : -1; });
@@ -26,13 +28,15 @@ async function closeP(p) { await wait(150); if (await P(p, "#panel").isVisible()
 test("Pepper v0.4 companion", { timeout: 300000 }, async (t) => {
   let apiCalls = [];
   const { ctx, storage, sw, extId, browser } = await launch({ open: true, grant: ["all", "notifications"], onApi: async (route) => {
-    const body = JSON.parse(route.request().postData() || "{}");
+    const raw = JSON.parse(route.request().postData() || "{}");
+    const msgs = raw.messages || [];
+    const body = { system: (msgs[0] || {}).content || "", user: (msgs[1] || {}).content || "", raw };
     apiCalls.push(body);
     const text = /wants to understand it/.test(body.system || "")
       ? "===UNDERSTOOD===\nA claim that remote work helps teams focus, because fewer interruptions leave long blocks for deep work.\n===BACKGROUND===\n- Deep work means long, uninterrupted stretches on hard tasks\n- Offices interrupt often: meetings, chat and drop-ins\n===NEXT===\n- What does research say about remote work and focus?\n- How can a team protect deep-work time?\n- What are the downsides of remote work for teams?"
       : /writing assistant/.test(body.system || "") ? (/five related/.test(body.system) ? "1. **Async rituals**: keeps teams in sync." : "Remote work helps many teams focus, because fewer interruptions leave longer blocks for deep work.")
       : "ROLE\nA\n\nCONTEXT\nB\n\nTASK\nC\n\nCONSTRAINTS\nD\n\nOUTPUT FORMAT\nE\n\nSUCCESS CRITERIA\nF\n===ASSUMPTIONS===\n- none";
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ content: [{ type: "text", text }] }) });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ choices: [{ message: { content: text } }] }) });
   } });
   const base = `chrome-extension://${extId}/`;
   const errors = [];
@@ -191,19 +195,19 @@ test("Pepper v0.4 companion", { timeout: 300000 }, async (t) => {
       await cl.close();
     });
 
-    await t.test("Writing helper with a key: Improve and Similar ideas come from the model, with the text as data", async () => {
+    await t.test("Writing helper with the free AI: Improve comes from the AI, with the text as data", async () => {
       await closeP(page);
-      await storage.setKey("anthropic", "sk-ant-test"); await wait(300);
+      await storage.useFreeAI(); await wait(300);
       await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById("para")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); });
       await P(page, "#pill").waitFor({ state: "visible", timeout: 4000 });
       await P(page, "#pillFix").click();
       apiCalls = [];
       await P(page, '#fixKinds .kind[data-k="improve"]').click();
-      await until(async () => (await P(page, "#fixMeta").textContent()) === "From your model");
+      await until(async () => (await P(page, "#fixMeta").textContent()) === "From your AI");
       assert.match(await P(page, "#fixText").textContent(), /fewer interruptions/);
-      assert.match(apiCalls[0].messages[0].content, /^<text>\nRemote work boosts focus/);
+      assert.match(apiCalls[0].user, /^<text>\nRemote work boosts focus/);
       assert.ok(!apiCalls[0].system.includes("Remote work boosts"), "the text is not in the instructions");
-      await storage.setKey("none"); await wait(300);
+      await storage.noAI(); await wait(300);
       await P(page, "#close").click();
     });
 
@@ -228,15 +232,15 @@ test("Pepper v0.4 companion", { timeout: 300000 }, async (t) => {
 
     await t.test("Ask AI: the selection is explained with its background, and a next question becomes a prompt for Claude", async () => {
       await closeP(page);
-      await storage.setKey("anthropic", "sk-ant-test"); await wait(300);
+      await storage.useFreeAI(); await wait(300);
       await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById("para")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); });
       await P(page, "#pill").waitFor({ state: "visible", timeout: 4000 });
       apiCalls = [];
       await P(page, "#pillAsk").click();
       await until(async () => /^What it is: A claim that remote work helps teams focus/.test(await P(page, "#askWhat").textContent()), 6000);
       assert.match(apiCalls[0].system, /explain it, don't write a prompt/);
-      assert.match(apiCalls[0].messages[0].content, /<selection>\nRemote work boosts focus/);
-      assert.match(apiCalls[0].messages[0].content, /<page>\nRemote work notes \(https:\/\/example\.org\/\)\n<\/page>/);
+      assert.match(apiCalls[0].user, /<selection>\nRemote work boosts focus/);
+      assert.match(apiCalls[0].user, /<page>\nRemote work notes \(https:\/\/example\.org\/\)\n<\/page>/);
       assert.deepEqual(await P(page, "#askBg li").allTextContents(), ["Deep work means long, uninterrupted stretches on hard tasks", "Offices interrupt often: meetings, chat and drop-ins"]);
       assert.equal(await P(page, "#askNext .next").count(), 3);
       assert.equal(await P(page, "#askFix").isVisible(), false, "page text isn't her writing, so no 'improve my writing'");
@@ -252,7 +256,7 @@ test("Pepper v0.4 companion", { timeout: 300000 }, async (t) => {
       assert.match(raw, /^What does research say about remote work and focus\?\n\n“Remote work boosts focus for many teams/);
       assert.match(raw, /\(from “Remote work notes”, https:\/\/example\.org\/\)/);
       assert.equal(await P(page, "#insert").textContent(), "Send to Claude");
-      await storage.setKey("none"); await wait(300);
+      await storage.noAI(); await wait(300);
       await closeP(page);
     });
 

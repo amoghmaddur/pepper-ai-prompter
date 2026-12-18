@@ -29,13 +29,14 @@
   async function loadState() {
     const s = await chrome.storage.local.get(Object.keys(KEYMAP));
     for (const [k, v] of Object.entries(KEYMAP)) if (s[k] !== undefined) S[v] = s[k];
-    S.settings = redactKey(S.settings);
+    S.settings = settingsOnly(S.settings);
   }
   // The key itself is in the worker's vault, out of reach of web pages; here Pepper only knows whether one is set.
-  const redactKey = (st) => { const c = { ...(st || {}) }; delete c.apiKey; return c; };
+  // Pepper keeps no API key; this only drops a field a very old version may have left behind.
+  const settingsOnly = (st) => { const c = { ...(st || {}) }; for (const k of ["apiKey", "hasKey", "keyHint"]) delete c[k]; return c; };
   const store = (op) => chrome.runtime.sendMessage({ type: "STORE", op }).catch(e => ({ ok: false, error: String(e) }));
   const send = (msg) => chrome.runtime.sendMessage(msg).catch(e => ({ ok: false, error: String(e && e.message || e) }));
-  // Which AI writes prompts: "key" (the user's provider), "builtin" (Chrome's on-device AI) or "none".
+  // Which AI writes prompts: "builtin" (Chrome's on-device AI), "free" (the free AI) or "none". No API keys.
   let aiState = null;
   const aiOn = () => !aiState || aiState.engine !== "none";
   async function refreshAI() { const r = await send({ type: "AI_STATUS" }); aiState = r && r.ok ? r : null; renderSetup(); }
@@ -866,7 +867,7 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
     ]).catch(e => ({ ok: false, error: String(e.message || e) }));
   }
   const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
-  const noAI = (r) => !r || r.error === "NO_KEY" || r.error === "NO_AI";
+  const noAI = (r) => !r || r.error === "NO_AI";
 
   /** The end of the chat on screen, so a follow-up like "make it shorter" can be understood. */
   function recentConversation() {
@@ -883,12 +884,12 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
     text = text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
     return text.length < 160 ? "" : text.slice(-2400);
   }
-  const PROVIDER_NAME = { gemini: "Gemini", anthropic: "Claude", openai: "OpenAI", chrome: "Chrome's AI", auto: "The free AI", free: "The free AI" };
+  const PROVIDER_NAME = { chrome: "Chrome's AI", auto: "The free AI", free: "The free AI" };
   const aiName = (via) => PROVIDER_NAME[via || S.settings.provider] || "Your AI";
   // Starting the AI early on a hover is only worth it when answers aren't rationed (the free AI gives one every 45 s).
-  const canPrefetch = () => ["gemini", "anthropic", "openai", "chrome"].includes(S.settings.provider) || !!(aiState && aiState.engine === "builtin");
-  /** Why the AI didn't answer, in a few words. */
-  const whyNot = (r) => r && r.busy ? "is busy right now" : r && /quota|rate|limit/i.test(r.error || "") ? "hit its usage limit" : "didn't answer";
+  const canPrefetch = () => !!(aiState && aiState.engine === "builtin");
+  /** Why the AI didn't answer, in a few words. SECRET: the privacy gate kept the text away from the free AI. */
+  const whyNot = (r) => r && r.error === "SECRET" ? `wasn't sent your text, because it looked like it had ${r.secret || "a password or key"} in it` : r && r.down ? "isn't working right now" : r && r.busy ? "is busy right now" : r && /quota|rate|limit/i.test(r.error || "") ? "hit its usage limit" : "didn't answer";
   /**
    * The AI works out what the user meant and writes the prompt, with Pepper's own draft as a hint.
    * If no AI answers, Pepper's draft is the prompt. Jobs are shared, so a hover can start the AI early.
@@ -907,21 +908,28 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
     const draft = { engine: "local", prompt: local.prompt, understood: local.understood, why: local.why, assumptions: [], status: "ok" };
     const job = { key, at: Date.now(), local: draft };
     job.final = llm(C.buildSystemPrompt(ctx, lens, opts), C.buildUserMessage(raw, ctx, { ...opts, reading: local.reading }), 2000, 35000).then(r => {
-      let unusable = false;
+      let unusable = "";
       if (r && r.ok && r.text) {
         const p = C.parseReply(r.text);
         // A reply that broke the layout is never written into a box: Pepper's own version goes in instead.
         if (p.prompt && p.status !== "malformed") {
-          if (target !== "search") return { engine: "llm", model: r.model, via: r.via, ...p };
+          if (target !== "search") {
+            // Pepper never tells the AI who you are, so a claim about you that you never typed was made up.
+            // It comes out of the prompt and waits with the assumptions, for you to add back or drop.
+            const d = C.dropInvented(p.prompt, raw);
+            if (!d.claims.length) return { engine: "llm", model: r.model, via: r.via, ...p };
+            if (d.prompt) return { engine: "llm", model: r.model, via: r.via, ...p, prompt: d.prompt, invented: d.claims, assumptions: [...new Set([...d.claims, ...p.assumptions])] };
+            unusable = "made up things about you that you never said";
+          }
           // A search is one clean line.
           const line = (p.prompt.split(/\r?\n/).map(x => x.trim()).find(Boolean) || "").replace(/\s+/g, " ");
           if (line && line.length <= 200 && !/===/.test(line)) return { engine: "llm", model: r.model, via: r.via, ...p, prompt: line, assumptions: [] };
         }
-        unusable = true;
+        unusable = unusable || "sent back something I couldn't use";
       }
       jobs.delete(key); // only good answers are kept for reuse
       if (noAI(r) && aiState) aiState.engine = "none";
-      return { ...draft, noAI: !unusable && noAI(r), failed: unusable ? "sent back something I couldn't use" : noAI(r) ? "" : whyNot(r), failedVia: r && r.via, error: noAI(r) ? null : ((r && r.error) || "No reply") };
+      return { ...draft, noAI: !unusable && noAI(r), failed: unusable || (noAI(r) ? "" : whyNot(r)), failedVia: r && r.via, error: unusable ? "UNUSABLE" : noAI(r) ? null : ((r && r.error) || "No reply") };
     });
     jobs.set(key, job);
     for (const [k, j] of jobs) if (Date.now() - j.at > 120000) jobs.delete(k);
@@ -990,7 +998,7 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
     $("whyBox").hidden = !(o.why && o.why.length);
     $("whyList").innerHTML = (o.why || []).map(x => `<li>${esc(x)}</li>`).join("");
     $("engine").innerHTML =
-      o.engine === "llm" ? `Written by ${esc(o.model || "your AI")}.` :
+      o.engine === "llm" ? `Written by ${esc(o.model || "your AI")}.` + (o.invented && o.invented.length ? ` It said ${o.invented.length === 1 ? "something" : "things"} about you that you never typed, so I took ${o.invented.length === 1 ? "it" : "them"} out: see below.` : "") :
       o.engine === "saved" ? "From your saved prompts." :
       o.error ? `Written by Pepper on this device: ${esc(aiName(o.failedVia))} ${esc(o.failed || "didn't answer")}.` :
       `Written by Pepper on this device. <button class="link" id="connectAI">Turn on an AI</button> for sharper rewrites.`;
@@ -2167,7 +2175,7 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
     chrome.storage.onChanged.addListener((ch, area) => {
       if (area !== "local") return;
       for (const [k, v] of Object.entries(KEYMAP)) if (ch[k]) S[v] = ch[k].newValue ?? (v === "activeProjectId" ? null : S[v]);
-      if (ch.pepper_settings) { S.settings = redactKey(S.settings); aiState = null; if (panel.classList.contains("show")) refreshAI(); }
+      if (ch.pepper_settings) { S.settings = settingsOnly(S.settings); aiState = null; if (panel.classList.contains("show")) refreshAI(); }
       if (ch.pepper_settings || ch.pepper_profile || ch.pepper_ui) applyEnabled();
       if ((ch.pepper_consent || ch.pepper_settings) && pending && !learningOn()) { pending.cancelled = true; } // revoked mid-capture
       if (ch.pepper_pocket) { const ids = new Set(S.pocket.map(i => String(i.id))); for (const k of fileCache.keys()) if (!ids.has(String(k))) fileCache.delete(k); }

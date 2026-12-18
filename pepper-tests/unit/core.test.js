@@ -351,15 +351,15 @@ test("Facts: the prompt sent for fact-finding uses the user's own rough prompts,
 });
 
 /* ---------------- N8 / C2: manifest ---------------- */
-test("N8 manifest: exactly the v0.5 permissions, all-sites and notifications only as optional, the three provider hosts, the 7 site patterns, nothing web-accessible, strict CSP, exact name", () => {
+test("N8 manifest: exactly these permissions, all-sites and notifications only as optional, one host (the free AI), the 7 site patterns, nothing web-accessible, strict CSP, exact name", () => {
   const m = require("../../pepper-extension/manifest.json");
   assert.equal(m.manifest_version, 3);
   assert.equal(m.name, "Pepper — The Personal AI Prompter");
-  // Each one is justified in PRIVACY.md "Permissions Pepper asks for"; none shows an install warning beyond the provider hosts.
+  // Each one is justified in PRIVACY.md "Permissions Pepper asks for". No model provider hosts: Pepper uses no API keys.
   assert.deepEqual([...m.permissions].sort(), ["activeTab", "alarms", "contextMenus", "offscreen", "scripting", "storage", "unlimitedStorage"]);
   assert.deepEqual(m.optional_permissions, ["notifications"]);
   assert.deepEqual(m.optional_host_permissions, ["<all_urls>"], "every-site access is requested only when the user picks Keep floating");
-  assert.deepEqual([...m.host_permissions].sort(), ["https://api.anthropic.com/*", "https://api.openai.com/*", "https://generativelanguage.googleapis.com/*", "https://text.pollinations.ai/*"]);
+  assert.deepEqual(m.host_permissions, ["https://text.pollinations.ai/*"]);
   assert.deepEqual(m.content_scripts[0].js, ["lib/core.js", "lib/assist.js", "content.js"]);
   assert.deepEqual(m.content_scripts.flatMap(c => c.matches).sort(), ["*://chat.openai.com/*", "*://chatgpt.com/*", "*://claude.ai/*",
     "*://copilot.com/*", "*://copilot.microsoft.com/*", "*://gemini.google.com/*", "*://perplexity.ai/*", "*://www.copilot.com/*", "*://www.perplexity.ai/*"]);

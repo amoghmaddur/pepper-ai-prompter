@@ -15,7 +15,7 @@ async function load() {
   const s = await chrome.storage.local.get(["pepper_settings", "pepper_profile", "pepper_memories", "pepper_projects", "pepper_pocket", "pepper_details",
     "pepper_saved_prompts", "pepper_history", "pepper_consent", "pepper_learning", "pepper_active_project", "pepper_reminders", "pepper_ui"]);
   D = {
-    settings: { enabled: true, minChars: 6, provider: "none", hasKey: false, model: "", ...(s.pepper_settings || {}) },
+    settings: { enabled: true, minChars: 6, provider: "auto", ...(s.pepper_settings || {}) },
     profile: s.pepper_profile || { answers: {}, completed: false },
     memories: s.pepper_memories || [], projects: s.pepper_projects || [], pocket: s.pepper_pocket || [], details: s.pepper_details || {},
     saved: s.pepper_saved_prompts || [],
@@ -29,11 +29,9 @@ async function load() {
   D.features = { ...A.defaultFeatures(), ...(D.settings.features || {}) };
 }
 const answers = () => D.profile.answers || {};
-// The key itself is in the worker's vault; pages only know whether one is saved, and its last four characters.
-const hasKey = () => D.settings.provider !== "none" && !!D.settings.hasKey;
-const aiOn = () => hasKey() || D.settings.provider === "chrome" || D.settings.provider === "auto";
+// No API keys: the AI is Chrome's on-device model, the free AI (Automatic), or none.
+const aiOn = () => D.settings.provider !== "none";
 const AI = self.PepperAIConnect;
-const keyedAI = (p) => A.PROVIDERS.some(x => x.id === p && x.keyed);
 const consentCount = () => C.SITES.filter(s => D.consent[s.id] && D.consent[s.id].learning).length;
 const files = () => D.pocket.filter(i => i.kind === "file");
 const setFeature = (id, on) => store({ op: "objPatch", key: "pepper_settings", patch: { features: { ...D.features, [id]: on } } });
@@ -198,7 +196,7 @@ function renderMemories() {
     row.querySelector('input[type=text]').onchange = (e) => { const t = e.target.value.trim(); if (t) store({ op: "listPatch", key: "pepper_memories", id, patch: { text: t } }); };
     row.querySelector("[data-del]").onclick = () => store({ op: "listRemove", key: "pepper_memories", id });
   });
-  $("factsBtn").disabled = !hasKey() || !D.history.length;
+  $("factsBtn").disabled = !aiOn() || !D.history.length;
   $("factsNote").textContent = !aiOn() ? "Needs an AI (Settings)." : !D.history.length ? "Needs prompts in your history first." : "";
 }
 $("memForm").onsubmit = async (e) => {
@@ -209,9 +207,10 @@ $("memForm").onsubmit = async (e) => {
 };
 $("factsBtn").onclick = async () => {
   $("factsBtn").disabled = true; $("factsNote").textContent = "Reading your prompts…";
-  const r = await chrome.runtime.sendMessage({ type: "LLM", system: C.FACT_SYSTEM, user: C.factPromptFrom(D.history, 30), maxTokens: 600 });
+  // Your history never leaves this computer for this: only Chrome's on-device AI may read it.
+  const r = await chrome.runtime.sendMessage({ type: "LLM", system: C.FACT_SYSTEM, user: C.factPromptFrom(D.history, 30), maxTokens: 600, localOnly: true });
   $("factsBtn").disabled = false;
-  if (!r || !r.ok) { $("factsNote").textContent = "Your model returned: " + ((r && r.error) || "no reply"); return; }
+  if (!r || !r.ok) { $("factsNote").textContent = r && r.error === "NO_AI" ? "This needs Chrome's built-in AI, so your history stays on this computer." : "The AI returned: " + ((r && r.error) || "no reply"); return; }
   const facts = C.parseFacts(r.text, D.memories.map(m => m.text), D.learning.dismissedFacts);
   $("factsNote").textContent = facts.length ? `${facts.length} found. Add the ones that are true.` : "No new facts found.";
   $("factsList").innerHTML = facts.length ? `<div class="rows">${facts.map((f, i) => `<div class="row fact" data-i="${i}">
@@ -600,18 +599,13 @@ function renderSettings() {
       <label class="switch corn"><input type="checkbox" data-site="${s.id}" ${on ? "checked" : ""} aria-label="Learning on ${esc(s.name)}"><i></i></label></div>`;
   }).join("");
   $("consentRows").querySelectorAll("input[data-site]").forEach(i => i.onchange = () => setConsent({ [i.dataset.site]: { learning: i.checked } }));
-  AI.fillSelect($("sProvider"), D.settings.provider || "none");
+  AI.fillSelect($("sProvider"), D.settings.provider || "auto");
   $("sImprove").checked = D.settings.improveButton !== false;
   $("sSearch").checked = D.settings.searchButton !== false;
   $("sUnclear").value = D.settings.unclear === "ask" ? "ask" : "guess";
-  $("sKey").value = "";
-  $("sKey").placeholder = hasKey() ? `A key is saved (${D.settings.keyHint || "hidden"}). Paste a new one to replace it.` : "Paste your key";
-  $("sModel").value = D.settings.model || "";
   $("sMin").value = D.settings.minChars || 6;
-  syncModelHelp();
+  syncProviderHelp();
   $("histCount2").textContent = `${D.history.length} prompts recorded. Your ratings and what Pepper learned from them go too.`;
-  $("keyState").textContent = hasKey() ? `A ${({ anthropic: "Anthropic", openai: "OpenAI", gemini: "Google Gemini" })[D.settings.provider] || ""} key is stored in this browser.` : "No key stored.";
-  $("removeKey").disabled = !D.settings.hasKey;
 }
 document.querySelectorAll('#floatChoice input').forEach(r => r.onchange = async () => {
   if (r.value === "everywhere") {
@@ -625,40 +619,30 @@ document.querySelectorAll('#floatChoice input').forEach(r => r.onchange = async 
 const setConsent = (patch) => store({ op: "objPatch", key: "pepper_consent", patch });
 $("allOn").onclick = () => { const p = {}; C.SITES.forEach(s => p[s.id] = { learning: true }); setConsent(p); };
 $("allOff").onclick = () => { const p = {}; C.SITES.forEach(s => p[s.id] = { learning: false }); setConsent(p); };
-function syncModelHelp() {
+function syncProviderHelp() {
   const p = $("sProvider").value;
-  const def = C.DEFAULT_MODELS[p];
-  $("sModel").placeholder = def || "";
-  $("sModel").disabled = $("sKey").disabled = !keyedAI(p);
-  $("sKeyField").hidden = $("sModelField").hidden = !keyedAI(p);
   $("testKey").disabled = p === "none" || p === "auto";
   $("testKey").textContent = p === "chrome" ? "Turn it on" : "Test connection";
-  $("modelHelp").textContent = def ? `Leave blank to use ${def}. Check your provider's model list if it fails.` : "";
-  $("providerHelp").innerHTML = p === "auto" ? "Uses Chrome's built-in AI when this computer has it, otherwise a free AI service (Pollinations; one answer every 45 seconds, and your files' text is never sent to it). Add your own key for unlimited, sharper rewrites."
+  $("providerHelp").textContent = p === "auto" ? "Uses Chrome's built-in AI when this computer has it, otherwise a free AI service (Pollinations; one answer every 45 seconds). Your files' text, and anything that looks like a password, key or card number, is never sent to it. No account and no API key."
     : p === "chrome" ? "Runs on this computer, so nothing you type leaves it. Needs a recent Chrome on a capable computer."
-    : p === "none" ? "Without an AI, Pepper asks the chat's own AI to work out what you mean before it answers." : AI.helpHtml(p);
+    : "Without an AI, Pepper writes the prompt itself and asks the chat's own AI to work out what you mean before it answers.";
 }
-$("sProvider").onchange = syncModelHelp;
-$("showKey").onclick = () => { const k = $("sKey"); k.type = k.type === "password" ? "text" : "password"; $("showKey").textContent = k.type === "password" ? "Show" : "Hide"; };
+$("sProvider").onchange = syncProviderHelp;
 $("shortcuts").onclick = () => chrome.tabs.create({ url: navigator.userAgent.includes("Edg/") ? "edge://extensions/shortcuts" : "chrome://extensions/shortcuts" });
 async function saveSettings() {
-  const provider = $("sProvider").value, key = $("sKey").value.trim();
-  // Keys go to the worker's vault, never into storage that web pages' scripts could read.
-  if (key && keyedAI(provider)) await chrome.runtime.sendMessage({ type: "SET_KEY", provider, apiKey: key });
-  else await chrome.runtime.sendMessage({ type: "SET_KEY", provider }); // a different provider drops the old key
-  await store({ op: "objPatch", key: "pepper_settings", patch: { model: $("sModel").value.trim(), minChars: Math.max(2, Math.min(40, +$("sMin").value || 6)), improveButton: $("sImprove").checked, searchButton: $("sSearch").checked, unclear: $("sUnclear").value } });
-  $("sKey").value = "";
+  await chrome.runtime.sendMessage({ type: "SET_PROVIDER", provider: $("sProvider").value });
+  await store({ op: "objPatch", key: "pepper_settings", patch: { minChars: Math.max(2, Math.min(40, +$("sMin").value || 6)), improveButton: $("sImprove").checked, searchButton: $("sSearch").checked, unclear: $("sUnclear").value } });
 }
 $("settingsForm").onsubmit = async (e) => { e.preventDefault(); await saveSettings(); flashSaved("settingsSaved"); };
 $("testKey").onclick = async () => {
   const provider = $("sProvider").value;
   if (provider !== "chrome") await saveSettings();
-  await AI.connect(provider, "", (cls, text) => { $("testNote").className = "small " + cls; $("testNote").textContent = text; });
+  await AI.connect(provider, (cls, text) => { $("testNote").className = "small " + cls; $("testNote").textContent = text; });
 };
 $("export").onclick = async () => {
   const s = await chrome.storage.local.get(null);
-  delete s.pepper_settings; // settings hold the key: never exported
-  // File contents and the key live in the worker's vault and aren't exported; download files from the Pocket.
+  delete s.pepper_settings; // this browser's setup, not your data
+  // File contents live in the worker's vault and aren't exported; download files from the Pocket.
   for (const k of Object.keys(s)) if (k.startsWith("pepper_blob_")) delete s[k]; // in case an old copy is still in storage
   const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), product: C.PRODUCT, ...s }, null, 2)], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "pepper-data.json"; a.click();
@@ -668,9 +652,8 @@ $("clearHist").onclick = async () => {
   if (!confirm("Delete all recorded prompts, replies and ratings? Your profile, Pocket, memories, projects and saved prompts are kept.")) return;
   await store({ op: "listSet", key: "pepper_history", items: [] });
 };
-$("removeKey").onclick = async () => { if (confirm("Remove your API key from this browser?")) await chrome.runtime.sendMessage({ type: "SET_KEY", provider: "none" }); };
 $("wipe").onclick = async () => {
-  if (!confirm("Delete everything Pepper has stored in this browser, including your Pocket and API key? This can't be undone.")) return;
+  if (!confirm("Delete everything Pepper has stored in this browser, including your Pocket? This can't be undone.")) return;
   await chrome.runtime.sendMessage({ type: "WIPE" });
   location.href = "onboarding.html";
 };
