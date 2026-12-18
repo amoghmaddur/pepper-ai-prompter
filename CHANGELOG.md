@@ -11,6 +11,14 @@
 - **A privacy check before the free AI.** Pepper never sends the free AI text that looks like a password, an API key or token, a private key, an ID number or a card number. It writes the prompt itself and says why. File text never goes to the free AI either.
 - **Made-up claims about you come out.** Pepper never tells the AI who you are. So if the AI's rewrite says something about you that you never typed ("I'm a graduate student…"), Pepper takes it out and shows it as an assumption you can add back or drop.
 - **A broken free AI isn't asked again on every rewrite.** If the service refuses a request for a reason other than load, Pepper leaves it alone for ten minutes and writes prompts itself. On 2026-12-17 the service refused every keyless request (see `data/recorded/outage-2026-12-18.json`).
+- **The reader makes fewer mistakes.** These fixes come from the errors in the first evaluation run (`reports/` at commit `3f19cd7`), on the main cases only:
+  - a keyword no longer matches inside another word ("photo" in "photosynthesis");
+  - "better", "app" and "class" on their own no longer decide the topic;
+  - art styles, unit conversions, gift requests, book recommendations and meal plans are recognised;
+  - a request that ends in a question ("…what should i do") is read as a question;
+  - Pepper asks for your code only when you want your code fixed, and for the role only when you didn't name it;
+  - Pepper asks for names and stories when you want a speech;
+  - the spelling fixer never changes a word's first letter ("iphone" stays "iphone").
 - **A validation harness.** It adds labelled cases (plus a held-out set), comparisons with v0.5.2 and v0.6.0, a privacy and honesty gate, a plausibility audit, a run log, and a report that `npm run doctor` recomputes. See the README.
 - **Browser tests wait honestly.** A browser-test wait that timed out used to return quietly, so one check passed without testing anything. Every wait now fails when it times out, and that check now tests what it claims.
 

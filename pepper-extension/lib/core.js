@@ -490,8 +490,10 @@
   const found = (dict, text) => { const keys = Object.keys(dict).sort((x, y) => y.length - x.length); for (const k of keys) if (new RegExp(`(^|[^\\w+#])${k.replace(/[+#]/g, "\\$&")}($|[^\\w+#])`, "i").test(text)) return dict[k]; return ""; };
 
   /* What kind of request it is. Each kind knows the expert, the task and what a great answer includes. */
+  const MEAL_PLAN = /\bmeal (?:plan|plans|planning|prep)\b/i;
   const DOMAINS = [
-    { id: "image", keys: ["image", "picture", "photo", "drawing", "draw", "illustration", "logo", "wallpaper", "poster", "render", "portrait", "sketch"], weight: 2,
+    { id: "image", keys: ["image", "picture", "photo", "drawing", "draw", "illustration", "logo", "wallpaper", "poster", "render", "portrait", "sketch",
+      "watercolor", "watercolour", "oil painting", "digital art", "pixel art", "concept art", "photorealistic"], weight: 2,
       meta: ["image", "picture", "photo", "generate", "draw", "create", "make", "of"],
       build: (s) => /\blogo\b/i.test(s.raw)
         ? { role: "You're an experienced brand designer.", task: s.verb ? s.sentence : `Design ${article(s.subject.replace(/\blogo\b/i, "").trim() ? "logo for " + s.ask.replace(/^.*?\blogo\b\s*(for\s+)?/i, "") : "logo")}.`,
@@ -499,11 +501,18 @@
         : { task: s.verb ? s.sentence : `Create an image of ${s.ask.replace(/^(an?\s+)?(image|picture|photo|drawing|illustration)\s+(of\s+)?/i, "")}.`, lead: "Use this direction:",
             include: ["Style: pick the one that suits it best (photo-realistic, illustration, 3D, watercolour…)", "Composition: a clear main subject, with the framing and angle that show it best",
               "Lighting and colours that set the right mood", "High detail, no text or watermarks unless I asked for them"] } },
-    { id: "cooking", keys: ["recipe", "recipes", "cook", "cooking", "dish", "curry", "bake", "baking", "dinner", "lunch", "breakfast", "meal", "chicken", "mutton", "lamb",
+    { id: "cooking", strong: MEAL_PLAN, keys: ["recipe", "recipes", "cook", "cooking", "dish", "curry", "bake", "baking", "dinner", "lunch", "breakfast", "meal", "chicken", "mutton", "lamb",
       "beef", "pork", "fish", "prawn", "prawns", "shrimp", "paneer", "tofu", "biryani", "dal", "daal", "sambar", "rasam", "dosa", "idli", "chutney", "masala", "tikka",
       "soup", "salad", "cake", "cookies", "bread", "pasta", "pizza", "noodles", "rice", "sauce", "marinade", "grill", "fry", "roast", "dessert", "snack", "egg", "eggs"], weight: 1,
       meta: ["recipe", "recipes", "cook", "cooking", "how", "make", "dish", "style"],
       build: (s) => {
+        // A meal plan is days of meals, not one recipe: keep their words (the days, the goal, the diet).
+        if (MEAL_PLAN.test(s.raw)) return {
+          role: "You're a dietitian who plans practical home meals.",
+          task: s.sentence,
+          include: [`A day-by-day plan for ${s.days || 7} days: breakfast, lunch, dinner and a snack`, "Rough portions, and calories and protein per day when the goal needs them",
+            "One shopping list grouped by aisle, and what to prep ahead", "Easy swaps for anything I don't like or can't find"],
+          closing: "Keep the meals simple enough to cook on a weeknight." };
         const region = s.cuisine && SOUTH.test(s.cuisine) ? `${s.cuisine} home chef` : s.cuisine === "Indian" ? "Indian home chef who knows the regional styles, from North Indian gravies to South Indian curries"
           : s.cuisine ? `${s.cuisine} home cook and chef` : "home chef";
         const dish = s.subject && !/\b(chicken|mutton|lamb|beef|pork|fish|prawns?|shrimp|paneer|tofu|egg|eggs|vegetables?|potato|potatoes)$/.test(s.subject) ? s.subject : (s.subject ? s.subject + " dish" : "dish");
@@ -542,7 +551,7 @@
         include: ["The most likely explanations, in plain words", "What I can safely try at home", "Warning signs that mean I should see a doctor soon or go to urgent care"],
         closing: "Be clear about what you can't know without examining me." }) },
     { id: "code", keys: ["code", "coding", "bug", "error", "exception", "stack trace", "traceback", "function", "script", "regex", "api", "compile", "debug", "refactor", "program",
-      "algorithm", "class", "database", "query", "div", "flexbox", "center a div", "deploy", "docker", "git", "npm", "pip", "app", "website", "frontend", "backend", "leetcode", ...Object.keys(LANGS)], weight: 2,
+      "algorithm", "database", "query", "div", "flexbox", "center a div", "deploy", "docker", "git", "npm", "pip", "programming", "debugging", "website", "frontend", "backend", "leetcode", ...Object.keys(LANGS)], weight: 2,
       meta: ["code", "coding", "program", "in", "using"],
       build: (s) => ({ role: `You're a senior ${s.lang ? s.lang + " " : "software "}engineer.`, task: s.sentence,
         include: [/(bug|error|exception|fix|issue|not working|doesn't work|broken|crash)/i.test(s.raw) ? "the most likely cause, briefly, before the fix" : "a short explanation of the approach",
@@ -571,7 +580,7 @@
         include: [/message|text|dm|slack/i.test(s.raw) ? "Short and natural, the way people actually message" : "A subject line", "The main point in the first two lines, and a clear ask",
           `a ${s.tone || "polite, professional"} tone`], closing: "Make it ready to send, with [brackets] only for details I must fill in.",
         clarify: words(s.subject) < 3 ? "If you don't know who it's to or what I need from them, ask me first." : "" }) },
-    { id: "compare", strong: /\b(vs\.?|versus|compare|comparison|difference between)\b/i, keys: ["vs", "versus", "compare", "comparison", "difference between", "better", "which is best", "pros and cons", "should i buy", "recommend", "best", "buy", "worth it", "laptop", "phone", "tablet", "monitor", "headphones", "camera", "under"], weight: 2,
+    { id: "compare", strong: /\b(vs\.?|versus|compare|comparison|difference between)\b/i, keys: ["vs", "versus", "compare", "comparison", "difference between", "better than", "which is better", "which is best", "pros and cons", "should i buy", "recommend", "best", "buy", "worth it", "laptop", "phone", "tablet", "monitor", "headphones", "camera", "under"], weight: 2,
       meta: ["vs", "versus", "compare", "difference", "between", "better", "best", "which", "or"],
       build: (s) => /\b(buy|price|budget|worth|cheap|deal|laptop|phone|camera|headphones|car|should i (get|buy|choose|pick)|best)\b/i.test(s.raw)
         ? { role: "You're an impartial expert reviewer.", task: s.verb ? s.sentence : /^best\b/i.test(s.ask) ? `What's the ${lcFirst(s.ask).replace(/[.?!]+$/, "")}?` : s.sentence,
@@ -607,10 +616,12 @@
       meta: [],
       build: (s) => ({ role: "You're a practical productivity coach.", task: s.sentence,
         include: ["A concrete schedule with times", "The most important things first", "Buffer time and breaks", "How to stick to it when things slip"] }) },
-    { id: "math", keys: ["solve", "equation", "calculate", "calculation", "math", "maths", "algebra", "calculus", "probability", "statistics", "derivative", "integral", "formula"], weight: 2,
+    { id: "math", strong: /\bconvert\s+[\d.,]+\s*[a-z°]+\s+(?:to|into|in)\s+[a-z°]+/i,
+      keys: ["solve", "equation", "calculate", "calculation", "math", "maths", "algebra", "calculus", "probability", "statistics", "derivative", "integral", "formula", "convert", "conversion"], weight: 2,
       meta: [],
       build: (s) => ({ role: "You're a patient maths tutor.", task: s.sentence, include: ["Each step of the working, with the formula used", "The final answer, clearly marked", "A quick check that the answer is right"] }) },
-    { id: "ideas", keys: ["ideas", "idea", "brainstorm", "names", "name for", "suggestions", "suggest", "options", "gift", "themes", "topics"], weight: 1,
+    { id: "ideas", strong: /\bwhat (?:should|can|could) i (?:get|buy|give|gift)\b|\b(?:good|best|great)\s+(?:books?|novels?|movies?|films?|podcasts?|shows?)\b|\b(?:books?|novels?|movies?|films?|podcasts?) (?:on|about|like)\b/i,
+      keys: ["ideas", "idea", "brainstorm", "names", "name for", "suggestions", "suggest", "options", "gift", "gifts", "present", "presents", "themes", "topics"], weight: 1,
       meta: ["ideas", "idea", "brainstorm", "suggest", "suggestions", "some", "give", "for"],
       build: (s) => ({ task: s.verb ? s.sentence : `Give me ideas for ${s.subject || "this"}.`, include: ["10 varied ideas, one line each, from safe to bold", "your top 3 picks, and why"] }) },
     { id: "academic", keys: ["thesis", "dissertation", "research paper", "literature review", "assignment", "homework", "research proposal", "capstone", "term paper", "research question", "case study"], weight: 3, personal: true,
@@ -647,7 +658,7 @@
     const max = lw.length >= 9 ? 2 : 1;
     let best = null, bestD = max + 1, tie = false;
     for (const v of V) {
-      if (v.length < 4 || Math.abs(v.length - lw.length) > max || (lw.length === 4 && v.length !== 5)) continue;
+      if (v.length < 4 || v[0] !== lw[0] || Math.abs(v.length - lw.length) > max || (lw.length === 4 && v.length !== 5)) continue;
       const d = editDistance(lw, v, max);
       if (d < bestD) { best = v; bestD = d; tie = false; } else if (d === bestD && d <= max) tie = true;
     }
@@ -681,12 +692,26 @@
   }
 
   const VERB = /^(write|draft|make|create|give|explain|plan|fix|help|tell|show|list|summari[sz]e|compare|translate|generate|design|build|suggest|find|recommend|teach|review|rewrite|edit|improve|prepare|outline|describe|analy[sz]e|calculate|solve|convert|teach|debug|optimi[sz]e|refactor|draw|compose|brainstorm|come up|what|why|how|when|where|who|which|is|are|can|could|should|do|does|i need|i want|i'm|im)\b/i;
+  // A keyword matches as a whole word, or (five letters or more) with a common ending: "recipes", "workouts",
+  // "refactoring", "stories". Never as the start of another word: "photo" is not in "photosynthesis".
+  const KEY_RE = new Map();
+  function keyHit(t, k) {
+    if (t.includes(" " + k + " ")) return true;
+    if (k.length <= 4) return false;
+    let re = KEY_RE.get(k);
+    if (!re) {
+      const e = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      re = new RegExp(` (?:${e(k)}(?:s|es|ed|d|ing|er|ers)?${/y$/.test(k) ? "|" + e(k.slice(0, -1)) + "ies" : ""}) `);
+      KEY_RE.set(k, re);
+    }
+    return re.test(t);
+  }
   function domainOf(text) {
     const t = " " + text.toLowerCase().replace(/[^\w+#'\s-]/g, " ") + " ";
     let best = null, score = 0;
     for (const d of DOMAINS) {
       let s = 0;
-      for (const k of d.keys) if (t.includes(" " + k + " ") || (k.length > 4 && t.includes(" " + k))) s += k.includes(" ") ? 2 : 1;
+      for (const k of d.keys) if (keyHit(t, k)) s += k.includes(" ") ? 2 : 1;
       s *= d.weight;
       if (d.strong && d.strong.test(text)) s += 6;
       if (s > score) { score = s; best = d; }
@@ -762,15 +787,18 @@
   }
 
   /** For each kind of request: what would change the answer if it weren't given. */
+  const FIX_INTENT = /\b(fix|debug|bug|bugs|error|errors|exception|crash|crashes|crashing|broken|not working|doesn'?t work|won'?t|fails?|failing|traceback|review|refactor|optimi[sz]e|my code|this code|my script|this script)\b/i;
+  const ROLE_NAMED = /\b(engineer|developer|programmer|manager|analyst|designer|scientist|consultant|intern|internship|teacher|nurse|doctor|lawyer|accountant|marketer|recruiter|researcher|associate|assistant|director|lead|architect|specialist|coordinator|representative|role|position)s?\b/i;
   function missingFor(d, s) {
     if (!d) return [];
     // need: only the user has it, so the AI must ask. Otherwise a sensible default will do.
     const need = (text) => ({ text, need: true }), guess = (text) => ({ text, need: false });
     const m = {
       travel: [!s.days && guess("how many days"), !s.budget && guess("the budget"), guess("when I'm going and who with")],
-      career: /cover letter/i.test(s.raw) ? [!s.files && need("the job description and my background")] : /interview/i.test(s.raw) ? [need("the role I'm interviewing for")] : [],
+      career: /cover letter/i.test(s.raw) ? [!s.files && need("the job description and my background")] : /interview/i.test(s.raw) ? [!ROLE_NAMED.test(s.raw) && need("the role I'm interviewing for")] : [],
       email: [words(s.subject) < 3 && need("who it's to and what I need from them")],
-      code: [!s.material && need("my code or the exact error message")],
+      code: [!s.material && FIX_INTENT.test(s.raw) && need("my code or the exact error message")],
+      writing: [/\b(speech|toast|eulogy|vows)\b/i.test(s.raw) && need("the names, and a story or two only I know")],
       compare: /\b(buy|price|budget|worth|laptop|phone|camera|headphones|tablet|monitor)\b/i.test(s.raw) ? [!/\d/.test(s.raw) && guess("my budget"), guess("what I'll mainly use it for")] : [],
       fitness: [!s.level && guess("my fitness level"), guess("the equipment I have")],
       summary: [!s.material && !s.files && need("the text to summarize")],
@@ -784,6 +812,7 @@
    * about, the details they gave, the spelling it fixed, and what's missing.
    * opts: { target: "chat" | "search", inChat, known }
    */
+  const TRAILING_QUESTION = /(?:^|[\s,;:])(?:what (?:should|can|do|would) i|which (?:is|one|should|would)|should i|how (?:do|can|should) i|is it (?:normal|ok|okay|safe|bad|good))\b[^,;:.!]*$/i;
   function readInput(raw, ctx, opts) {
     const o = opts || {};
     const target = o.target === "search" ? "search" : "chat";
@@ -797,7 +826,7 @@
     const d = domainOf(ask) || (material ? domainOf(material.slice(0, 400)) : null);
     const s = detailsOf(ask, raw, d, ctx);
     s.material = material;
-    const kind = target === "search" ? "search" : follow ? "follow-up" : /\?$/.test(s.sentence) ? "question" : "task";
+    const kind = target === "search" ? "search" : follow ? "follow-up" : /\?$/.test(s.sentence) || TRAILING_QUESTION.test(ask) ? "question" : "task";
     // What a great answer to this kind of request usually covers, and who'd answer it best: knowledge, not wording.
     const b = d && !follow && target === "chat" ? d.build(s) : null;
     const covers = b ? [...(b.include || []), b.closing || ""].filter(Boolean).slice(0, 6) : [];
