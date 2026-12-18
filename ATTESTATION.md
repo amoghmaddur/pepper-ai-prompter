@@ -49,7 +49,7 @@ Kinds, as the course defines them:
 | How Chrome's on-device AI rewrites | missing | none | It can't be reached from Node. |
 | What real people type | missing | none | Pepper collects nothing, by design. |
 | Behaviour on the real AI sites in v0.7 | missing | none | The browser tests use mock copies of the sites. |
-| The Frictional audit's clean-container run | missing until the branch is pushed | the frictional.yml workflow's artifact | Docker isn't available on this machine. The local audit was a static preview. |
+| The Frictional audit's clean-container run | external-source | the frictional-report artifact of GitHub Actions run 50322950024, on main at commit `10ecbdb`; the same result on pull request 1 | The course's Frictional tool, run by .github/workflows/frictional.yml in a fresh node:22-bookworm-slim container with the network off: `npm test` (README.md line 55) exited 0, and the report lists no next steps. The run spec has no setup, run or serve commands, so those phases were not exercised. Docker isn't available on this machine; the local audit was a static preview. |
 
 ## 2. Every number, traced
 

@@ -62,4 +62,4 @@ npm run doctor
 npm run break
 ```
 
-The outputs are pasted in HONEST_RUN.md and logged in RUN_LOG.md. The Frictional audit's clean-machine run happens in `.github/workflows/frictional.yml` once this branch is on GitHub.
+The outputs are pasted in HONEST_RUN.md and logged in RUN_LOG.md. The Frictional audit's clean-machine run is `.github/workflows/frictional.yml`; on this pull request it ran `npm test` in a fresh container with the network off, and it passed.
