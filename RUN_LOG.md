@@ -99,3 +99,11 @@ One entry per run of `npm run eval` (and of `npm run doctor`), appended by the s
 ## 2026-12-18T02:22:58Z · doctor --pre · commit ac66e44 (with uncommitted changes)
 - PASS: 14/14 checks passed
 
+## 2026-12-18T02:23:14Z · eval · commit f7716af
+- Gate: 14/14 checks passed (privacy 6, honesty 8)
+- Plausibility audit: 6/6 passed
+- Topic 96.9% (62/64); strict 95.7%; v0.5.2 reader 84.4%. Held-out topic 83.3% (25/30). Kind 100.0%. Ask precision 100.0%, recall 100.0%.
+- Sent to the AI with who-you-are details: v0.5.2 100.0% · v0.6.0 0.0% · v0.7.0 0.0%
+- Live: not recorded; 13/13 requests refused (data/recorded/outage-2026-12-18.json)
+- Written: reports/eval-latest.json, reports/eval-latest.md, output/eval-20261218T022314Z.json, README.md (results and examples)
+

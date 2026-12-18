@@ -1,13 +1,13 @@
 <!-- written by scripts/eval.js; do not edit by hand (npm run doctor recomputes it) -->
 # Pepper v0.7.0: evaluation report
 
-Written 2026-12-18T00:57:29Z from commit 99eb811, Node v24.13.0. Reproduce with `npm run eval` (offline, no model).
+Written 2026-12-18T02:23:14Z from commit f7716af, Node v24.13.0. Reproduce with `npm run eval` (offline, no model).
 
 ## Ethics gate (ran before anything was computed)
 ```
-PASS  [privacy] no credentials in tracked files (81 text files scanned)
+PASS  [privacy] no credentials in tracked files (95 text files scanned)
 PASS  [privacy] no personal email addresses in tracked files (only made-up fixtures and no-reply addresses)
-PASS  [privacy] no credentials anywhere in git history (20511 added lines scanned across all commits)
+PASS  [privacy] no credentials anywhere in git history (23120 added lines scanned across all commits)
 PASS  [privacy] no private files tracked (.env, keys, transcripts, output/, data/private/) (none)
 PASS  [privacy] .gitignore keeps private data and run output out (node_modules/, output/, data/private/, .env*)
 PASS  [privacy] git status: nothing private waiting to be committed (0 untracked files, none private)
@@ -18,15 +18,17 @@ PASS  [honesty] every command the docs name exists (npm scripts and script files
 PASS  [honesty] every report was written by a script (1 report)
 PASS  [honesty] README results come from the eval script (the block between the results markers is written by scripts/eval.js)
 PASS  [honesty] every known-answer case is labelled, ids unique (103 cases)
+PASS  [honesty] every percentage in the docs traces to a script-written report or the run log (164 percentages in 12 docs)
 ```
 
 ## Plausibility audit
 ```
 PASS  every rate is between 0 and 1 (or n/a) (76 rates)
-PASS  case counts match the case files (64 topic, 54 kind, 30 held-out)
+PASS  every case is scored once: ids are unique across both case files, every case has its labels, and the counts match (97 ids; 64 topic, 54 kind, 30 held-out)
 PASS  negative control: with no profile, no identity detail is found anywhere (0 hits)
 PASS  positive control: v0.5.2, which sent the profile, is caught sending it (51 of 51)
-PASS  all eight credential shapes were built and tried (8)
+PASS  every credential kind the case file lists was built and tried, and no other (8 kinds)
+PASS  a blank or symbol-only request is refused, not turned into a prompt (4 inputs, chat and search)
 ```
 
 ## Results

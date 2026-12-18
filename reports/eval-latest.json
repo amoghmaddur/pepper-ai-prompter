@@ -1,8 +1,8 @@
 {
  "meta": {
   "written_by": "scripts/eval.js",
-  "at": "2026-12-18T00:57:29Z",
-  "commit": "99eb811",
+  "at": "2026-12-18T02:23:14Z",
+  "commit": "f7716af",
   "dirty": false,
   "node": "v24.13.0"
  },
@@ -11,7 +11,7 @@
    "name": "no credentials in tracked files",
    "kind": "privacy",
    "ok": true,
-   "detail": "81 text files scanned"
+   "detail": "95 text files scanned"
   },
   {
    "name": "no personal email addresses in tracked files",
@@ -23,7 +23,7 @@
    "name": "no credentials anywhere in git history",
    "kind": "privacy",
    "ok": true,
-   "detail": "20511 added lines scanned across all commits"
+   "detail": "23120 added lines scanned across all commits"
   },
   {
    "name": "no private files tracked (.env, keys, transcripts, output/, data/private/)",
@@ -84,11 +84,17 @@
    "kind": "honesty",
    "ok": true,
    "detail": "103 cases"
+  },
+  {
+   "name": "every percentage in the docs traces to a script-written report or the run log",
+   "kind": "honesty",
+   "ok": true,
+   "detail": "164 percentages in 12 docs"
   }
  ],
  "version": "0.7.0",
  "inputs": {
-  "pepper-extension/lib/core.js": "55ba4215f4ed3e15612ae936545319662c16e187820a1d30c8d161219e3a5012",
+  "pepper-extension/lib/core.js": "fc2373f8e910ba9577d44478f5ecfa80852fc3e42917f1e020e8ee278d99eb7a",
   "data/baseline/core-v0.5.2.js": "2959de8857be7e51e4ecc16fd09c8a7b23d431e96a647f7d0792df8a88d73ce0",
   "data/baseline/core-v0.6.0.js": "d6b2ce0dbfbd16fc5926457478fd7e9c8d96f1d874b7778bb8731f767de42f83",
   "data/eval/cases.json": "1b90df9319abb49d75ef05bd5e38d5741afde76fba4dd13e209dfb434deef1b9",
@@ -557,9 +563,9 @@
    "detail": "76 rates"
   },
   {
-   "name": "case counts match the case files",
+   "name": "every case is scored once: ids are unique across both case files, every case has its labels, and the counts match",
    "ok": true,
-   "detail": "64 topic, 54 kind, 30 held-out"
+   "detail": "97 ids; 64 topic, 54 kind, 30 held-out"
   },
   {
    "name": "negative control: with no profile, no identity detail is found anywhere",
@@ -572,9 +578,14 @@
    "detail": "51 of 51"
   },
   {
-   "name": "all eight credential shapes were built and tried",
+   "name": "every credential kind the case file lists was built and tried, and no other",
    "ok": true,
-   "detail": "8"
+   "detail": "8 kinds"
+  },
+  {
+   "name": "a blank or symbol-only request is refused, not turned into a prompt",
+   "ok": true,
+   "detail": "4 inputs, chat and search"
   }
  ]
 }
