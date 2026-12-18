@@ -1,6 +1,6 @@
 # Honest run
 
-The validation harness run on the final code, pasted as the terminal printed it, with the plausibility audit, deliberate break attempts, a metric readout, and what the machine could not know. Every block is real output from this machine (Windows 11, Node.js v24.13.0) on the evening of 2026-12-17, US Eastern, which is 2026-12-18 in UTC. Nothing in a block was retyped. Where a block leaves lines out, it says so.
+The validation harness run on the final code, pasted as the terminal printed it, with the plausibility audit, deliberate break attempts, a metric readout, and what the machine could not know. Every block is real output from this machine (Windows 11, Node.js v24.13.0) on the evening of 2026-12-17, US Eastern, which is 2026-12-18 in UTC. Nothing in a block was retyped. Where a block leaves lines out, it says so, and a command that set up a tamper is shortened inside its quotes with "...".
 
 ## 1. The plausibility audit
 
@@ -281,6 +281,41 @@ exit=0
 ```
 
 **The leak scan** catches v0.5.2, which sent the profile, in 51 of 51 AI requests and 15 of 51 of its own drafts, and finds nothing in v0.6.0 or v0.7.0 (the tables in 2a and 2b). With no profile it finds 0, so it isn't matching words that are in the requests anyway.
+
+### 2e. The final check, on the committed tree
+
+`npm run doctor` on commit `506eee9`, with nothing uncommitted except the gate's own RUN_LOG.md entry from two seconds before. It runs the gate, recomputes the report from the records, and runs the regression check.
+
+```text
+$ npm run doctor
+
+> pepper-ai-prompter@0.7.0 doctor
+> node scripts/doctor.js
+
+PASS  [privacy] no credentials in tracked files (93 text files scanned)
+PASS  [privacy] no personal email addresses in tracked files (only made-up fixtures and no-reply addresses)
+PASS  [privacy] no credentials anywhere in git history (22629 added lines scanned across all commits)
+PASS  [privacy] no private files tracked (.env, keys, transcripts, output/, data/private/) (none)
+PASS  [privacy] .gitignore keeps private data and run output out (node_modules/, output/, data/private/, .env*)
+PASS  [privacy] git status: nothing private waiting to be committed (0 untracked files, none private)
+PASS  [honesty] version matches across manifest, README and CHANGELOG (manifest 0.7.0)
+PASS  [honesty] no placeholders in the docs (none)
+PASS  [honesty] AI-instructions file and human card are a matched pair (9 recipe sections, 6 failure modes, changed together)
+PASS  [honesty] every command the docs name exists (npm scripts and script files all present)
+PASS  [honesty] every report was written by a script (1 report)
+PASS  [honesty] README results come from the eval script (the block between the results markers is written by scripts/eval.js)
+PASS  [honesty] every known-answer case is labelled, ids unique (103 cases)
+PASS  [honesty] every percentage in the docs traces to a script-written report or the run log (164 percentages in 12 docs)
+PASS  [honesty] the report was computed from the files as they are now (7 input files, sha256 match)
+PASS  [honesty] every number in the report matches a fresh recompute (identical)
+PASS  [honesty] the report's plausibility audit passed (5 of 5 checks passed)
+PASS  [honesty] the README results block is exactly what the report says (matches reports/eval-latest.json)
+PASS  [honesty] the README examples are what the current code writes (regenerated and identical)
+PASS  [honesty] the reader's regression tests fail on the engine before its fixes (commit 8d0a524) and pass on this one (7 of 7 fail before the fixes; 7 of 7 pass now)
+
+All 20 checks passed.
+exit code: 0
+```
 
 ## 3. Deliberate break attempts
 

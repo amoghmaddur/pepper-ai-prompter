@@ -101,7 +101,7 @@ What happened / what I found difficult or checked: The tool needs a POSIX system
 What I did next: Ran the audit through a small local shim for the POSIX calls. Added the missing files and sections, and a GitHub Actions workflow that runs the audit with --run on a clean Linux machine.
 What Claude or another person contributed: Claude Code wrote the shim and the workflow. The shim stays outside the repository because it only patches the tool for Windows.
 What I understand now / still do not understand: The clean-machine result only exists once the workflow runs on GitHub, which needs the branch pushed.
-Evidence, commit, and next step: .github/workflows/frictional.yml; frictional-run.json. Next step is to push the branch and read the workflow's report.
+Evidence, commit, and next step: commit `506eee9`; .github/workflows/frictional.yml; frictional-run.json. Next step is to push the branch and read the workflow's report.
 
 ## 2026-12-17 Does each check fail on the bug it targets?
 Date (mark retrospective entries): 2026-12-17
@@ -110,4 +110,4 @@ What happened / what I found difficult or checked: On the engine at commit `8d0a
 What I did next: Added scripts/against.js, made `npm run doctor` repeat the before-and-after check on every run, and added the connector test. The per-test limit stays as it is and is recorded in VERIFICATION.md and HONEST_RUN.md.
 What Claude or another person contributed: Claude Code wrote scripts/against.js, the doctor check and the connector test, ran the break attempts, and reported both the weakening that got through and the run-log slip. I asked for every grading point to be checked by the project's own tools and verified twice, and I decide what ships.
 What I understand now / still do not understand: A test that passes on broken code tests nothing, and the only way to find out is to run it on the broken code. A check per test can still miss a deleted assertion; checking each assertion on its own is untried.
-Evidence, commit, and next step: scripts/against.js; scripts/doctor.js; pepper-tests/unit/background.test.js; HONEST_RUN.md sections 2d and 3a; RUN_LOG.md. Next step is the case study, then pushing the branch for the clean-machine audit.
+Evidence, commit, and next step: commit `506eee9`; scripts/against.js; scripts/doctor.js; pepper-tests/unit/background.test.js; HONEST_RUN.md sections 2d and 3a; RUN_LOG.md. Next step is pushing the branch for the clean-machine audit.

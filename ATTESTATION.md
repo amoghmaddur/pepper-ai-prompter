@@ -93,15 +93,20 @@ The gate runs before every evaluation and on its own. If any check fails, script
   - every case being labelled;
   - every percentage in the docs being found in a script-written report or RUN_LOG.md, unless its line says it is an input.
 
-The output below is from `npm run doctor -- --pre` on 2026-12-18 (UTC), with the documents in this commit:
+The output below is from `npm run doctor -- --pre` at 2026-12-18T01:47:29Z, on commit `506eee9` with nothing uncommitted. This section was pasted in afterwards, in the next commit, and RUN_LOG.md has the entry. The full `npm run doctor`, which adds the report recompute and the regression check, passed 20 of 20 two seconds later (HONEST_RUN.md, section 2e).
 
-```
-PASS  [privacy] no credentials in tracked files (81 text files scanned)
+```text
+$ npm run doctor -- --pre
+
+> pepper-ai-prompter@0.7.0 doctor
+> node scripts/doctor.js --pre
+
+PASS  [privacy] no credentials in tracked files (93 text files scanned)
 PASS  [privacy] no personal email addresses in tracked files (only made-up fixtures and no-reply addresses)
-PASS  [privacy] no credentials anywhere in git history (20642 added lines scanned across all commits)
+PASS  [privacy] no credentials anywhere in git history (22629 added lines scanned across all commits)
 PASS  [privacy] no private files tracked (.env, keys, transcripts, output/, data/private/) (none)
 PASS  [privacy] .gitignore keeps private data and run output out (node_modules/, output/, data/private/, .env*)
-PASS  [privacy] git status: nothing private waiting to be committed (3 untracked files, none private)
+PASS  [privacy] git status: nothing private waiting to be committed (0 untracked files, none private)
 PASS  [honesty] version matches across manifest, README and CHANGELOG (manifest 0.7.0)
 PASS  [honesty] no placeholders in the docs (none)
 PASS  [honesty] AI-instructions file and human card are a matched pair (9 recipe sections, 6 failure modes, changed together)
@@ -109,9 +114,10 @@ PASS  [honesty] every command the docs name exists (npm scripts and script files
 PASS  [honesty] every report was written by a script (1 report)
 PASS  [honesty] README results come from the eval script (the block between the results markers is written by scripts/eval.js)
 PASS  [honesty] every known-answer case is labelled, ids unique (103 cases)
-PASS  [honesty] every percentage in the docs traces to a script-written report or the run log (46 percentages in 6 docs)
+PASS  [honesty] every percentage in the docs traces to a script-written report or the run log (164 percentages in 12 docs)
 
 All 14 checks passed.
+exit code: 0
 ```
 
 ## 4. What I attest, and what I don't
