@@ -18,7 +18,7 @@ Question: Will the old 0.5.2 engine leak those identity details in at least half
 Expected result: yes
 Confidence and reason: 80%, picked before the run. I saw 0.5.2 put "software engineer" and my degree into prompts that had nothing to do with them.
 ## After the run — append, do not rewrite above
-Actual output and evidence path: 0.5.2 sent the made-up person's details to the AI in 51 of 51 requests, because its instructions carry the profile. In Pepper's own draft, written without an AI, the details appeared in 15 of 51 (29.4%). Evidence: reports/eval-latest.md (Who-you-are details); the 0.5.2 engine is data/baseline/core-v0.5.2.js, sha256 2959de88, taken from commit `dcbb7e2`.
+Actual output and evidence path: 0.5.2 put the made-up person's details into all 51 of the 51 requests it would send to an AI, because its instructions carry the profile (the requests were built offline; no AI was called). In Pepper's own draft, written without an AI, the details appeared in 15 of 51 (29.4%). Evidence: reports/eval-latest.md (Who-you-are details); the 0.5.2 engine is data/baseline/core-v0.5.2.js, sha256 2959de88, taken from commit `dcbb7e2`.
 Difference from prediction: At least half held for what 0.5.2 sends to the AI (every request) and did not hold for the drafts it writes itself (under a third). The AI rewrites I saw at the time were not measured again, because the free AI was down.
 Prediction held: partly
 

@@ -21,7 +21,7 @@ Node 18 or newer (22 recommended).
 These load the extension into a real browser and drive local **mock** pages for ChatGPT, Claude, Gemini, Perplexity, Copilot and poe.com, plus an ordinary article page and a Greenhouse-style job application (`e2e/mock-sites.js`). The mocks copy only what Pepper touches. **They are not the live sites.**
 
 - `e2e/browser.test.js`: the v0.3 guarantees on the v0.4 build: closed shadow root, not running outside its sites, nothing recorded without consent or before setup, the new reply captured, insert without sending on all five sites, the clipboard fallback, files as data, assumptions never inserted, learning, data controls, and that the dashboard can't be framed.
-- `e2e/companion.test.js`: v0.4 end to end: the setup gate, onboarding, keep floating, the writing helper (with and without a model key), hand-offs to AI sites, the Pocket (keeping, inserting, dragging), filling a job form, hiding on a site, summoning anywhere, and the pages.
+- `e2e/companion.test.js`: v0.4 end to end: the setup gate, onboarding, keep floating, the writing helper (with and without an AI), hand-offs to AI sites, the Pocket (keeping, inserting, dragging), filling a job form, hiding on a site, summoning anywhere, and the pages.
 
 **Which browser:** `PEPPER_BROWSER=chromium` (default), `brave` or `msedge`, or `PEPPER_CHROME=/path/to/chrome` for a specific build. Branded Google Chrome ignores `--load-extension`, so it can't be used; Chromium is the open-source build it's made from. Edge 150+ blocks every third-party extension on `copilot.microsoft.com` by design, so on Edge the Copilot check asserts that Pepper is absent and logs why.
 

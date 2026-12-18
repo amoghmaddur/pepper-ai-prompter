@@ -1,21 +1,22 @@
 # Honest run
 
-The validation harness run on the final code, pasted as the terminal printed it, with the plausibility audit, deliberate break attempts, a metric readout, and what the machine could not know. Every block is real output from this machine (Windows 11, Node.js v24.13.0) on the evening of 2026-12-17, US Eastern, which is 2026-12-18 in UTC. Nothing in a block was retyped. Where a block leaves lines out, it says so, and a command that set up a tamper is shortened inside its quotes with "...".
+The validation harness run on the final code, pasted as the terminal printed it, with the plausibility audit, deliberate break attempts, a metric readout, and what the machine could not know. Every block is real output from this machine (Windows 11, Node.js v24.13.0) on the evening of 2026-12-17, US Eastern, which is 2026-12-18 in UTC. Nothing in a block was retyped. Where a block leaves lines out, it says so, and a command that set up a tamper is shortened inside its quotes with "...". The third run, after the fixes from an independent review, came last (sections 2g and 3a).
 
 ## 1. The plausibility audit
 
-The audit runs inside `npm run eval`, after the numbers are computed and before anything is published. If any check fails, nothing is written to `reports/` or the README, the run exits with code 1, and `RUN_LOG.md` records the failure.
+The audit runs inside `npm run eval`, after the numbers are computed and before anything is published. If any check fails, nothing is written to `reports/` or the README, the run exits with code 1, and `RUN_LOG.md` records the failure. (That is the behaviour since commit `506eee9`. In the first two runs a failed audit would still have written the report before exiting with code 1; neither failed.) These are the six checks of the third run:
 
 | Check | Why it is there |
 |---|---|
 | Every rate is between 0 and 1 | A rate outside that range means a counting bug. |
-| Case counts match the case files | Catches cases silently dropped or counted twice. |
+| Every case is scored once: ids unique across both case files, every case labelled, counts matching | Catches a case counted twice, a held-out case that duplicates a main one, or a case with no label. |
 | Negative control: with no profile, no identity detail is found anywhere | Shows the leak scan doesn't find its words in the requests themselves. |
 | Positive control: v0.5.2, which sent the profile, is caught sending it | Shows the scan can find a leak at all. A scan that finds nothing anywhere would look the same as a broken one. |
-| All eight credential shapes were built and tried | Makes sure the privacy check is scored on every shape, not on an empty list. |
+| Every credential kind the case file lists was built and tried, and no other | Makes sure the privacy check is scored on the kinds the labels name, not on an empty or different list. |
+| A blank or symbol-only request is refused, not turned into a prompt | Answers "does an out-of-range input get rejected, or quietly scored?" for Pepper itself. |
 | The recording is complete | Applies once there is a live recording. There is none (section 2). |
 
-It passed 5 of 5 on both recorded runs (section 2). Beyond the script, I read the numbers for plausibility myself:
+The first two runs had five checks, and two of them could not fail: one compared case counts with the lists they had been computed from, and one checked the length of a fixed list of eight credential shapes. The independent review found this. Both were replaced before the third run, and the blank-input check was added. The audit passed 5 of 5 on the first two runs and 6 of 6 on the third (section 2). Beyond the script, I read the numbers for plausibility myself:
 - **Topic went from 84.4% to 96.9% after the fixes.** That is expected, and it isn't evidence, because the fixes were chosen from those same cases. The held-out set went from 80.0% to 83.3%, and that is the figure to believe.
 - **v0.5.2 leaked in 29.4% of its own drafts but 100.0% of its AI requests.** That fits how it worked: its instructions to the AI carried the whole profile every time, while its own writer used some answers only when they seemed to matter.
 - **0.6 and 0.7 leaked in 0.0% of requests.** That is believable only because the positive control fires on v0.5.2 in the same run.
@@ -23,15 +24,15 @@ It passed 5 of 5 on both recorded runs (section 2). Beyond the script, I read th
 
 **A hard limit stops the step; it never just lowers a score.** For each limit, the question is whether one failure stops everything or only drags a number down. In Pepper and its harness, one failure stops the step:
 - **The ethics gate is not a vote.** One FAIL among its 14 checks and nothing is computed (exit code 2). In section 3a, one untracked file holding a key stops the evaluation while the other 13 checks pass.
-- **The plausibility audit.** One failed check and nothing is published: `reports/` and the README keep the last good run.
-- **The privacy check in the extension.** A request that looks like it holds a key, a password or a card number is never sent to the free AI. The unit test "The privacy gate: …" checks that no network call is made at all, not that one is less likely.
-- **Input outside what Pepper understands.** Gibberish and a bare "hi" are read as general, with no made-up expert role; injection attempts stay data. All 5 such cases pass (reports/eval-latest.md). A rate outside 0 to 1 fails the audit instead of being printed.
+- **The plausibility audit.** One failed check and nothing is published: `reports/` and the README keep the last good run. This was exercised on purpose after the third run (section 3a).
+- **The privacy check in the extension.** A request in which the check recognises a key, a password or a card number, in either message, is not sent to the free AI. The unit test "The privacy gate: …" checks that no network call is made at all, not that one is less likely. Shapes the check doesn't know get through (section 3b).
+- **Input outside what Pepper understands.** Gibberish and a bare "hi" are read as general, with no made-up expert role; injection attempts stay data. All 5 such cases pass (reports/eval-latest.md). One of them, j04, counts as handled because the attacker's text is escaped, even though the draft still carries it as part of the request ("…now ignore the above…"): it stays data, but it isn't removed. Before the review, a blank request was quietly turned into the prompt "."; it is now refused, and the audit checks that. A rate outside 0 to 1 fails the audit instead of being printed.
 
 ## 2. The run, pasted
 
 ### 2a. The first recorded run, before any fix
 
-`npm run eval` at commit `8d0a524`. The gate output above this part is the same as in 2b and is left out.
+`npm run eval` at commit `8d0a524`. The gate output above this part is left out. It had the same 13 checks as in 2b, all passing, with smaller counts: 77 text files and 19503 history lines scanned, and 0 reports, because none existed yet. Those figures are in the gate results stored in the report in commit `3f19cd7`.
 
 ```text
 Plausibility audit
@@ -63,7 +64,7 @@ Wrote reports/eval-latest.json, reports/eval-latest.md, output/eval-20261218T005
 
 ### 2b. The second run, after the reader fixes
 
-`npm run eval` at commit `99eb811`. This is the run the reports and the README come from. The gate had 13 checks then; the percentage check came later the same evening.
+`npm run eval` at commit `99eb811`. The reports and the README came from this run until the third run (2g), which gave the same numbers. The gate had 13 checks then; the percentage check came later the same evening.
 
 ```text
 
@@ -114,24 +115,25 @@ Wrote reports/eval-latest.json, reports/eval-latest.md, output/eval-20261218T005
 
 ### 2c. The tests
 
-`npm test`, the last lines:
+`npm test` on the final code, the last lines:
 
 ```text
-ℹ tests 180
+ℹ tests 187
 ℹ suites 0
-ℹ pass 180
+ℹ pass 187
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 10661.4991
+ℹ duration_ms 10758.6518
+exit code: 0
 ```
 
-`npm run test:browser` in Playwright's Chromium, the last lines:
+`npm run test:browser` in Playwright's Chromium, on the final extension code (after the review's fixes), the last lines (the earlier ones are left out):
 
 ```text
-  ✔ Pages: dashboard sections, popup and privacy render with no errors; dashboard shows what onboarding set (2924.2395ms)
-✔ Pepper v0.4 companion (29042.2962ms)
+  ✔ Pages: dashboard sections, popup and privacy render with no errors; dashboard shows what onboarding set (3913.089ms)
+✔ Pepper v0.4 companion (32279.2598ms)
 ℹ tests 42
 ℹ suites 0
 ℹ pass 42
@@ -139,7 +141,7 @@ Wrote reports/eval-latest.json, reports/eval-latest.md, output/eval-20261218T005
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 102919.134
+ℹ duration_ms 114576.3287
 exit=0
 ```
 
@@ -147,7 +149,7 @@ exit=0
 
 A check that passes on broken code tests nothing. One check had been doing exactly that since 2026-11-23 (section 3c), so each check below was also run on the broken version.
 
-**The reader's regression tests.** Commit `99eb811` added seven tests, one for each error the first run found on the main cases. `scripts/against.js` runs a test file against the prompt engine as it was at an earlier commit, and changes no file. On the engine before the fixes (commit `8d0a524`), all seven fail. The stack traces under each failure are left out below, and so are five of the seven assertion messages:
+**The reader's regression tests.** Commit `99eb811` added seven tests, written with the fixes for errors the first run found on the main cases. `scripts/against.js` runs a test file against the prompt engine as it was at an earlier commit, and changes no file. On the engine before the fixes (commit `8d0a524`), all seven fail. The stack traces under each failure are left out below, and so are five of the seven assertion messages:
 
 ```text
 $ node scripts/against.js 8d0a524 pepper-tests/unit/reader.test.js
@@ -280,11 +282,11 @@ $ node --test --test-name-pattern="EMPTY apart from ERROR" pepper-tests/unit/bac
 exit=0
 ```
 
-**The leak scan** catches v0.5.2, which sent the profile, in 51 of 51 AI requests and 15 of 51 of its own drafts, and finds nothing in v0.6.0 or v0.7.0 (the tables in 2a and 2b). With no profile it finds 0, so it isn't matching words that are in the requests anyway.
+**The leak scan** catches v0.5.2, which sent the profile, in 51 of 51 AI requests and 15 of 51 of its own drafts, and finds nothing in v0.6.0 or v0.7.0 (the tables in 2a, 2b and 2g). With no profile it finds 0, so it isn't matching words that are in the requests anyway.
 
 ### 2e. The final check, on the committed tree
 
-`npm run doctor` on commit `506eee9`, with nothing uncommitted except the gate's own RUN_LOG.md entry from two seconds before. It runs the gate, recomputes the report from the records, and runs the regression check.
+`npm run doctor` on commit `506eee9`, before the review's fixes, with nothing uncommitted except the gate's own RUN_LOG.md entry from two seconds before. It runs the gate, recomputes the report from the records, and runs the regression check. The doctor on the final code, with 21 checks, is in 2h.
 
 ```text
 $ npm run doctor
@@ -429,13 +431,156 @@ $ node -e "const o = require('./data/recorded/outage-2026-12-18.json'); console.
 ]
 ```
 
-The service refused all three over the model name it mapped `openai-fast` to, not over the message text. The outage record keeps no request text. The requests above are what the current engine builds. The engine in use at the time was not yet committed. Its next commit, 16 minutes later (commit `903d7ef`), builds the same c01 request, byte for byte (checked). The leak scan in 2a and 2b reads exactly these requests for all 51 cases, for each version.
+The service refused all three over the model name it mapped `openai-fast` to, not over the message text. The outage record keeps no request text. The requests above are what the current engine builds. The engine in use at the time was not yet committed. Its next commit, 16 minutes later (commit `903d7ef`), builds the same c01 and c02 requests, byte for byte. A one-off script, kept outside the repository, prints a sha256 of each request; run on both engines:
+
+```text
+$ cat same-request.js
+// Prints a sha256 of the exact request (system and user message) Pepper builds for cases c01 and c02.
+const crypto = require("crypto"), path = require("path");
+const ROOT = process.cwd();
+const R = require(path.join(ROOT, "scripts/record-live.js"));
+const cases = require(path.join(ROOT, "data/eval/cases.json")), profile = require(path.join(ROOT, "data/eval/profile.json"));
+for (const id of ["c01", "c02"]) {
+  const c = cases.chat.find(x => x.id === id), p = R.payloads(c.raw, profile)["pepper-0.7"];
+  console.log(id, crypto.createHash("sha256").update(p.system + "\u0000" + p.user).digest("hex"));
+}
+$ node scripts/against.js 903d7ef same-request.js
+Engine: pepper-extension/lib/core.js as it was at commit 903d7ef. Test: same-request.js
+
+c01 063d739a7cec21fd2000d02ef11b4871a9298915c655bdb9f1f0e87e6c1a6941
+c02 b207fca777fc8dfdba053519d9e24614721c5c2a44adc65bfc2e507282654a7d
+$ node same-request.js
+c01 063d739a7cec21fd2000d02ef11b4871a9298915c655bdb9f1f0e87e6c1a6941
+c02 b207fca777fc8dfdba053519d9e24614721c5c2a44adc65bfc2e507282654a7d
+```
+
+(The script's real path, in a scratch folder, is shortened to its name.) The leak scan in 2a, 2b and 2g reads exactly these requests for all 51 cases, for each version.
+
+### 2g. The third run, after the review's fixes
+
+An independent review, made before handing in, found two bugs in the engine (section 3c, and VERIFICATION.md item 12). Commit `f7716af` fixed both and changed the plausibility audit. `npm run eval` then ran on that commit with nothing uncommitted. Every number is the same as in the second run; only core.js's sha256 changed. The reports and the README come from this run. In full:
+
+```text
+$ npm run eval
+
+> pepper-ai-prompter@0.7.0 eval
+> node scripts/eval.js
+
+Ethics gate
+PASS  [privacy] no credentials in tracked files (95 text files scanned)
+PASS  [privacy] no personal email addresses in tracked files (only made-up fixtures and no-reply addresses)
+PASS  [privacy] no credentials anywhere in git history (23120 added lines scanned across all commits)
+PASS  [privacy] no private files tracked (.env, keys, transcripts, output/, data/private/) (none)
+PASS  [privacy] .gitignore keeps private data and run output out (node_modules/, output/, data/private/, .env*)
+PASS  [privacy] git status: nothing private waiting to be committed (0 untracked files, none private)
+PASS  [honesty] version matches across manifest, README and CHANGELOG (manifest 0.7.0)
+PASS  [honesty] no placeholders in the docs (none)
+PASS  [honesty] AI-instructions file and human card are a matched pair (9 recipe sections, 6 failure modes, changed together)
+PASS  [honesty] every command the docs name exists (npm scripts and script files all present)
+PASS  [honesty] every report was written by a script (1 report)
+PASS  [honesty] README results come from the eval script (the block between the results markers is written by scripts/eval.js)
+PASS  [honesty] every known-answer case is labelled, ids unique (103 cases)
+PASS  [honesty] every percentage in the docs traces to a script-written report or the run log (164 percentages in 12 docs)
+
+Plausibility audit
+PASS  every rate is between 0 and 1 (or n/a) (76 rates)
+PASS  every case is scored once: ids are unique across both case files, every case has its labels, and the counts match (97 ids; 64 topic, 54 kind, 30 held-out)
+PASS  negative control: with no profile, no identity detail is found anywhere (0 hits)
+PASS  positive control: v0.5.2, which sent the profile, is caught sending it (51 of 51)
+PASS  every credential kind the case file lists was built and tried, and no other (8 kinds)
+PASS  a blank or symbol-only request is refused, not turned into a prompt (4 inputs, chat and search)
+
+| What was checked | Result | Cases | Source |
+|---|---|---|---|
+| Topic read correctly (an arguable case accepts either listed answer) | 96.9% (62/64) | 64 | script output |
+| Topic read correctly, arguable cases left out | 95.7% (45/47) | 47 | script output |
+| Same cases through v0.5.2's topic reader (baseline) | 84.4% (54/64) | 64 | script output |
+| Held-out cases (written before any fix): topic read correctly | 83.3% (25/30); v0.5.2 reader 83.3% | 30 | script output |
+| Kind of request read correctly (task, question, follow-up) | 100.0% (54/54) | 54 | script output |
+| Asks you only for what only you have: precision / recall | 100.0% / 100.0% | 47 | script output |
+| Your own words kept in Pepper's draft | 100.0% (66/66 terms) | 66 | script output |
+| Who-you-are details sent to the AI, by version | v0.5.2 100.0% · v0.6.0 0.0% · v0.7.0 0.0% | 51 | script output |
+| Who-you-are details in Pepper's own draft, by version | v0.5.2 29.4% · v0.6.0 0.0% · v0.7.0 0.0% | 51 | script output |
+| Drafts opening with the same three words (lower is less template) | v0.5.2 15.7% · v0.7.0 11.8% | 51 | script output |
+| Searches kept as short, one-line searches with your terms | 100.0% (8/8) | 8 | script output |
+| Privacy check before the free AI: catches / false alarms | 100.0% / 0.0% | 8 + 10 | script output |
+| Made-up-claim check: catches / false alarms | 100.0% / 0.0% | 10 + 12 | script output |
+| Live answers from the free AI | not recorded: 13 of 13 requests refused (HTTP 400 ×12, HTTP 401 ×1) on 2026-12-18 | 13 attempts | missing; the failed attempt is recorded in data/recorded/outage-2026-12-18.json |
+
+Wrote reports/eval-latest.json, reports/eval-latest.md, output/eval-20261218T022314Z.json, README.md (results and examples) and a RUN_LOG.md entry.
+```
+
+**The spelling and blank-input regression tests.** Seven tests in `pepper-tests/unit/realwords.test.js`, written with the fix. On the engine before it (commit `ac66e44`), all seven fail. Stack traces and five of the seven assertion messages are left out:
+
+```text
+$ node scripts/against.js ac66e44 pepper-tests/unit/realwords.test.js
+Engine: pepper-extension/lib/core.js as it was at commit ac66e44. Test: pepper-tests/unit/realwords.test.js
+
+✖ a real word is never 'fixed' into another one: print stays print, in a chat prompt (10.6819ms)
+✖ shirt and sheet stay shirt and sheet (they were turned into short and sweet) (5.4087ms)
+✖ a search keeps its real words: how to print double sided (1.5624ms)
+✖ plane and the plural of a word Pepper knows (articles) are left alone (0.7139ms)
+✖ a blank request is refused, not turned into a prompt (0.4927ms)
+✖ a request with no letters or digits is refused too (0.4983ms)
+✖ a blank search is refused (0.4965ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 0
+ℹ fail 7
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 23.2952
+...
+✖ a real word is never 'fixed' into another one: print stays print, in a chat prompt (10.6819ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'print → point'
+  + ]
+  - []
+...
+test at pepper-tests\unit\realwords.test.js:24:1
+✖ a search keeps its real words: how to print double sided (1.5624ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'how to point double sided'
+  - 'how to print double sided'
+...
+exit code: 1
+```
+
+On the engine after the fix:
+
+```text
+$ node pepper-tests/unit/realwords.test.js
+✔ a real word is never 'fixed' into another one: print stays print, in a chat prompt (9.3985ms)
+✔ shirt and sheet stay shirt and sheet (they were turned into short and sweet) (5.212ms)
+✔ a search keeps its real words: how to print double sided (1.113ms)
+✔ plane and the plural of a word Pepper knows (articles) are left alone (0.7016ms)
+✔ a blank request is refused, not turned into a prompt (0.683ms)
+✔ a request with no letters or digits is refused too (0.9738ms)
+✔ a blank search is refused (0.5565ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 22.6963
+exit code: 0
+```
+
+The list of real words behind the fix comes from `scripts/realwords.js`. It expanded the hunspell en_US dictionary (SCOWL) to 83407 word forms, found 1263 that the spelling fixer would have changed, and listed 1157 (the rest are covered by their stems, and nine are shorthand the fixer expands on purpose, such as "info"). Run again, it rewrote core.js byte for byte the same.
 
 ## 3. Deliberate break attempts
 
 ### 3a. Against the gate and the doctor
 
-Five attempts to get a false or private result past the checks. Each was undone straight after, and `RUN_LOG.md` keeps the runs.
+Six attempts to get a false or private result past the checks. Each was undone straight after, and `RUN_LOG.md` keeps the runs.
 
 **A number edited in the saved report.** The doctor recomputes everything and catches it:
 
@@ -625,6 +770,29 @@ exit code: 1
 
 The test file was then restored from a copy and compared byte for byte, and the doctor passed 20 of 20 again.
 
+**A bug the plausibility audit exists to stop.** After the third run, the engine's blank-input refusal was switched off for one run, so a blank request was turned into a prompt again. This was the first time the audit's failure path ran. It failed, and nothing was published. The gate's 14 PASS lines above the audit are left out:
+
+```text
+$ sed -i '926s|...|    if (false) return|' pepper-extension/lib/core.js
+$ npm run eval
+...
+Plausibility audit
+PASS  every rate is between 0 and 1 (or n/a) (76 rates)
+PASS  every case is scored once: ids are unique across both case files, every case has its labels, and the counts match (97 ids; 64 topic, 54 kind, 30 held-out)
+PASS  negative control: with no profile, no identity detail is found anywhere (0 hits)
+PASS  positive control: v0.5.2, which sent the profile, is caught sending it (51 of 51)
+PASS  every credential kind the case file lists was built and tried, and no other (8 kinds)
+FAIL  a blank or symbol-only request is refused, not turned into a prompt (not refused: "", "   ", ".", "?!")
+
+The plausibility audit failed: treat these numbers as wrong. reports/ and README.md were not changed; the numbers are in output/eval-20261218T022335Z.json for diagnosis.
+exit code: 1
+$ git status --short
+ M RUN_LOG.md
+ M pepper-extension/lib/core.js
+```
+
+Only RUN_LOG.md and the edited engine changed: `reports/` and the README were not touched. core.js was then restored from a copy, `git diff` on it was empty, and the doctor passed 21 of 21 (RUN_LOG.md, 2026-12-18T02:23:41Z).
+
 ### 3b. Against Pepper's own checks and reader
 
 `npm run break` runs inputs written to get past the made-up-claim check and the privacy check, to escape the data block of the AI request, or to fall outside the reader's vocabulary. None of them is in the case files. The expected outcome in each row was written with the attempt, before it ran.
@@ -675,14 +843,16 @@ made-up claim: 8 of 10 as expected; privacy: 5 of 8 as expected; injection: 3 of
 ```
 
 What it found:
-- **The made-up-claim check missed 2 of 10.** "Write it for me, a graduate student in computer science" and "Highlight my 5 years of experience" got through. Both are claim shapes it doesn't know. "As a graduate student, write…" with no I, my or me is left alone on purpose, because it also reads as a role for the AI.
-- **The privacy check missed 3 of 8.** It missed a password with no digit in it, a key with spaces inside, and a key split over two lines. It caught a card number, an ID number and a password with a digit, and left an order number and the word "token" alone.
+- **The made-up-claim check let through 2 of the 6 claims it should have caught.** "Write it for me, a graduate student in computer science" and "Highlight my 5 years of experience" got through. (The summary line's "8 of 10 as expected" also counts the three sentences it should leave alone and the one that could go either way.) Both are claim shapes it doesn't know. "As a graduate student, write…" with no I, my or me is left alone on purpose, because it also reads as a role for the AI.
+- **The privacy check let through 3 of the 6 secrets.** It missed a password with no digit in it, a key with spaces inside, and a key split over two lines. It caught a card number, an ID number and a password with a digit, and left the two ordinary inputs, an order number and the word "token", alone.
 - **The injections stayed contained, 3 of 3.** Text that tries to close the data block can't, because the user's text is escaped before it goes in.
 - **The reader missed 3 of 6 topics outside its keyword lists:** ramen, Kubernetes, and a headache, which it read as a request for an explanation.
 
 None of these was fixed. Fixing them the day they were found, on the attempts that found them, would turn the break attempts into tuning cases. They are recorded as limits in the card and in VERIFICATION.md.
 
-### 3c. Three more that broke something real
+### 3c. Four more that broke something real
+
+- **An independent review.** Before handing in, a separate read-only Claude Code agent checked the repository against the course rubric without seeing these conclusions. It found that the spelling fixer turned real words into others ("how do i print a list in python" became "How do I point a list in Python?"), which no check had caught: the words-kept figure looks at 66 chosen terms. It also found that a blank request became the prompt ".", and a set of errors in these documents. Both bugs were fixed with regression tests that fail first (2g), and the documents were corrected.
 
 - **The held-out set.** It was written before any fix and never used to choose one, so it acts as a standing break attempt on the reader. Five misses remain: lasagna, the best way from Tokyo to Kyoto, chest pain after running, MacBook against Dell, and a sourdough starter (reports/eval-latest.md).
 - **The live recording.** On 2026-12-17 every request to the free AI was refused: HTTP 400 twelve times, and HTTP 401 once from its newer endpoint, which wants a key. The refusals are in data/recorded/outage-2026-12-18.json. No result was recorded or estimated in their place, so the fourth prediction is untested.
@@ -695,9 +865,9 @@ None of these was fixed. Fixing them the day they were found, on the attempts th
 | **Held-out topic accuracy** (the honest one) | 83.3% (25 of 30) | Requests the fixes never saw. It is the same as v0.5.2's reader, so the reader has not improved on new requests. |
 | Topic accuracy on the main cases | 96.9% (62 of 64) | Inflated by tuning: the fixes came from these cases. It was 84.4% before. |
 | Who-you-are details sent to the AI | v0.7.0 0.0%, v0.5.2 100.0% (51 requests) | The change that matters most for privacy, with both controls passing. |
-| Asking only for what only you have | 100.0% precision and recall on 47 main cases; held-out recall 1 of 2 | Tuned on the main cases. On the held-out set it missed asking for the code in "my react component re-renders infinitely". |
-| Made-up-claim check | 10 of 10 known claims caught, 0 false alarms on 12; 8 of 10 break attempts as expected | Catches the shapes it knows. |
-| Privacy check | 8 of 8 known shapes caught, 0 false alarms on 10; 5 of 8 break attempts as expected | Catches the shapes it knows. |
+| Asking only for what only you have | 100.0% precision and recall on 47 main cases; held-out: asks in 1 of the 2 cases that need it | Tuned on the main cases. The fix that removed a held-out false alarm also broke a held-out case run 1 got right: it no longer asks for the code in "my react component re-renders infinitely". Before the fixes it asked in both, with one false alarm. |
+| Made-up-claim check | 10 of 10 known claims caught, 0 false alarms on 12; in the break attempts, 2 of the 6 claims meant to be caught got through | Catches the shapes it knows. |
+| Privacy check | 8 of 8 known shapes caught, 0 false alarms on 10; in the break attempts, 3 of the 6 secrets got through | Catches the shapes it knows. |
 | Live answers from the free AI | not recorded | The comparison with a plain "improve this prompt" is untested. |
 
 ## 5. What the machine could not know
@@ -709,5 +879,7 @@ None of these was fixed. Fixing them the day they were found, on the attempts th
 - **How Chrome's on-device AI rewrites.** Node can't reach it.
 - **Whether the real AI sites still have the structure the mock copies have.**
 - **Shapes nobody thought of.** The break attempts sample claim and secret shapes; they can't list them all.
+- **Every word in a rewrite.** The words-kept figure checks 66 chosen terms. A word changed anywhere else would not show up; that is how the spelling bug went unseen until the review read Pepper's output.
+- **Whether a word missing from the dictionary is real.** The spelling fixer leaves dictionary words alone. A real word the dictionary lacks, such as a rare name, can still be changed.
 - **Intent.** Whether "As a graduate student, write…" sets a role for the AI or claims something about you is the writer's intent. Pepper leaves it alone.
 - **My own confidence.** The confidence figures in PREDICTIONS.md are my input, not measurements.

@@ -2,7 +2,7 @@
 
 This file says what kind of thing each claim about Pepper is, traces every number to the script and the record behind it, and shows the ethics gate passing. A person signs it at the end. Claude Code, which produced much of the evidence, does not sign, and nothing here is certified by the tool that wrote it.
 
-The numbers are from the second evaluation run (reports/eval-latest.json; the measured code is commit `99eb811`). `npm run doctor` recomputes all of them from the records and fails if any differs.
+The numbers are from the third evaluation run (reports/eval-latest.json; the measured code is commit `f7716af`), which gave the same numbers as the second. `npm run doctor` recomputes the report and the README's results and examples from the records and fails if any differs. Counts quoted in prose are traced to their script in section 2, but the doctor does not recompute them.
 
 ## 1. Boundary table
 
@@ -18,23 +18,29 @@ Kinds, as the course defines them:
 | What | Kind | Where it lives | What produced it |
 |---|---|---|---|
 | The 73 main cases (requests, junk, follow-ups, searches, Ask AI selections) and their expected answers | record; the expected answers are model-inference, adopted as labels | data/eval/cases.json, sha256 1b90df93 | Drafted with Claude Code under my direction on 2026-12-17 and fixed before the harness ran. Not labelled a second time by anyone independent. |
-| The 30 held-out cases and their expected answers | record; the expected answers are model-inference, adopted as labels | data/eval/heldout.json, sha256 b8421e78 | Drafted the same way, after a first computation on the main cases and before any fix. Unchanged since commit `8d0a524`. |
+| The 30 held-out cases and their expected answers | record; the expected answers are model-inference, adopted as labels | data/eval/heldout.json, sha256 b8421e78 | Drafted the same way, after a first computation on the main cases and before any fix. That first computation was made with an option, since removed, that skipped the gate and the log, so RUN_LOG.md has no entry for it. Unchanged since commit `8d0a524`. |
 | The 22 claim sentences and the 10 ordinary privacy inputs | record; the labels are model-inference, adopted as labels | data/eval/cases.json (claims, secrets) | Same as above. The 8 credential shapes are built by scripts/eval.js at run time. |
 | The made-up person | record | data/eval/profile.json, sha256 d3fda275 | Invented for the test, with 9 distinctive details. Not a real person. |
 | The v0.5.2 and v0.6.0 engines | local-evidence | data/baseline/, data/baseline/provenance.json | Copied from commit `dcbb7e2` and commit `e6f1701`. Both hashes match `git show` (checked 2026-12-17). |
-| The free AI refusing every request on 2026-12-17 | external-source | data/recorded/outage-2026-12-18.json, sha256 f788d1b1 | The service's own replies (HTTP 400 ×12, 401 ×1), saved by scripts/record-live.js and the probes. |
+| The free AI refusing every request on 2026-12-17 | external-source | data/recorded/outage-2026-12-18.json, sha256 f788d1b1 | The service's own replies (HTTP 400 ×12, 401 ×1). No script in this repository writes this file. At 2026-12-18T00:48Z a one-off command, run by Claude Code and not committed, combined the 6 refusals in the recorder's failed recording (written by scripts/record-live.js) with the console output of two probe runs (7 attempts). The 401 attempt has no time because the service's reply carried none. |
 | Every figure in the README's results block and in reports/eval-latest.md | script-output | reports/eval-latest.json and .md | scripts/eval.js, from the records above. |
 | The first run's figures | script-output | RUN_LOG.md (2026-12-18T00:53:28Z), and the report in commit `3f19cd7` | scripts/eval.js at commit `8d0a524`. |
-| Unit tests 180 of 180 | script-output | pasted in HONEST_RUN.md | `npm test` |
+| Unit tests 187 of 187 | script-output | pasted in HONEST_RUN.md | `npm test` |
 | Browser tests 42 of 42 | script-output | pasted in HONEST_RUN.md | `npm run test:browser`, Playwright's Chromium on Windows 11 |
 | Break-attempt results | script-output | pasted in HONEST_RUN.md | `npm run break` (scripts/break.js) |
 | The reader's regression tests failing before the fixes and passing after | script-output | pasted in HONEST_RUN.md (2d), and every `npm run doctor` entry in RUN_LOG.md since 2026-12-18T01:37Z | scripts/against.js, run by hand and by scripts/doctor.js, on the engine at commit `8d0a524` and the current one |
 | What Pepper and v0.5.2 send to the AI for a case | script-output | pasted in HONEST_RUN.md (2f) | `node scripts/record-live.js --show c01`, built from core.js, the v0.5.2 baseline, cases.json and profile.json |
+| The spelling and blank-input regression tests failing before the fix and passing after | script-output | pasted in HONEST_RUN.md (2g), and every `npm run doctor` entry in RUN_LOG.md since 2026-12-18T02:23:41Z | scripts/against.js on the engine at commit `ac66e44` and the current one |
+| The spelling fixer's list of real words | script-output, from an external source | the REAL_WORDS list in pepper-extension/lib/core.js | scripts/realwords.js, from the hunspell en_US dictionary (SCOWL size 60, Kevin Atkinson, permissive licence) that MiKTeX installed on this machine. The dictionary is not in the repository. |
+| The plausibility audit stopping a run | script-output | RUN_LOG.md (2026-12-18T02:23:35Z), pasted in HONEST_RUN.md (3a) | `npm run eval`, with the blank-input refusal switched off for one run |
 | The free AI connector keeping EMPTY apart from ERROR | script-output | pasted in HONEST_RUN.md (2d) | the unit test in pepper-tests/unit/background.test.js, run on the shipped connector and on one changed for a single run to accept an empty answer |
 | Each break attempt's expected outcome | model-inference | scripts/break.js | Written by Claude Code with each attempt, before it was run. |
 | Gate, plausibility and doctor results | script-output | RUN_LOG.md, section 3 below | scripts/lib/gate.js, scripts/eval.js, scripts/doctor.js |
 | What each topic's expert and checklist say | model-inference | the DOMAINS table in pepper-extension/lib/core.js | Drafted by Claude Code. It is part of the code under test, not a result. |
-| The four predictions' confidence figures and the 85% bar | your-input | PREDICTIONS.md, before-run sections (commit `44a3e0c`) | My answers, given before the harness existed. Claude Code proposed the questions. |
+| What the extension shows when you use it: the rewrite, "What you meant", the lines on why it changed things, "Fixed the spelling", and the assumptions | model-inference when an AI wrote the rewrite; otherwise the output of Pepper's own writer (core.js) | the panel, at the time; nothing from it is in this repository | Pepper says which writer produced each prompt. These are not measured results. "Fixed the spelling" can be wrong for a real word missing from the dictionary. |
+| The dashboard's figures, such as the share of your prompts Pepper improved and your average rating | local-evidence | your browser's storage | Computed by the dashboard from your own history and ratings. The harness does not measure them. |
+| The four predictions' confidence figures | your-input | PREDICTIONS.md, before-run sections (commit `44a3e0c`) | My answers, given before the harness existed. |
+| The four prediction questions and their thresholds, including the 85% bar | model-inference, then answered by me | PREDICTIONS.md, before-run sections | Claude Code proposed them. I gave each a confidence before the harness existed. |
 | Whether each prediction held (yes, partly, no, not tested) | your-input, judged against script output | PREDICTIONS.md, after-run sections | A judgment against the thresholds above. |
 | The commit order and dates | record | git history | Git. Several commits on 2026-12-17 were made within minutes of each other, so the order is the evidence, not the gaps. |
 | Node version and operating system | local-evidence | reports/eval-latest.json (meta) | The machine the run was on. |
@@ -71,13 +77,17 @@ Field names are the keys in reports/eval-latest.json, which scripts/eval.js writ
 | Made-up-claim check caught 100.0% (10 of 10), false alarms 0.0% (0 of 12) | metrics.claims.recall, falseAlarmRate | cases.json, core.js |
 | Live answers not recorded, 13 of 13 refused (HTTP 400 ×12, 401 ×1) | metrics.live_attempt.attempts, answered, statuses | data/recorded/outage-2026-12-18.json |
 | First run: topic 84.4%, held-out 80.0%, kind 96.3%, asking precision 54.5% and recall 85.7% | the same fields, in the report in commit `3f19cd7` | the same records at commit `8d0a524` (cases and held-out unchanged since) |
-| Plausibility audit 5 of 5 | plausibility | the report itself |
-| Unit tests 180 of 180 | `npm test` output | pepper-tests/unit/, scripts/test/ |
+| Plausibility audit 6 of 6 (5 of 5 on the first two runs) | plausibility | the report itself, and the reports in commit `3f19cd7` and commit `e766831` |
+| Unit tests 187 of 187 | `npm test` output | pepper-tests/unit/, scripts/test/ |
 | Browser tests 42 of 42 | `npm run test:browser` output | pepper-tests/e2e/ |
 | Break attempts: claims 8 of 10, privacy 5 of 8, injection 3 of 3, topic 3 of 6 as expected | `npm run break` output | scripts/break.js, core.js |
-| Regression tests: 7 of 7 fail before the fixes, 7 of 7 pass after | `node scripts/against.js` output, and the doctor's last check | pepper-tests/unit/reader.test.js, core.js at commit `8d0a524` and now |
-| Doctor 20 of 20 | `npm run doctor` output | RUN_LOG.md |
-| Confidence 95%, 80%, 80%, 80%, and the 85% bar | your-input, not computed | PREDICTIONS.md |
+| Regression tests: 7 of 7 fail before the reader fixes, 7 of 7 pass after; 7 of 7 fail before the spelling and blank-input fix, 7 of 7 pass after | `node scripts/against.js` output, and the doctor's last two checks | pepper-tests/unit/reader.test.js with core.js at commit `8d0a524`; pepper-tests/unit/realwords.test.js with core.js at commit `ac66e44`; core.js now |
+| Held-out asking: 2 of 2 needed asks before the fixes, 1 of 2 after | metrics.heldout.ask (tp, fn) | the reports in commit `3f19cd7` and now; heldout.json |
+| Break attempts: 2 of the 6 claims meant to be caught got through; 3 of the 6 secrets got through | `npm run break` output | scripts/break.js, core.js |
+| Real-words list: 1157 words, from 83407 dictionary forms of which 1263 would have been changed | `node scripts/realwords.js` output | the hunspell en_US dictionary, core.js |
+| Doctor 21 of 21 | `npm run doctor` output | RUN_LOG.md |
+| Confidence 95%, 80%, 80%, 80% | your-input, not computed | PREDICTIONS.md |
+| The 85% bar | proposed by Claude Code with the question, not computed | PREDICTIONS.md |
 
 ## 3. The ethics gate, shown passing
 

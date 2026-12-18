@@ -115,7 +115,7 @@
     </div>
     <div class="stats">
       <div class="stat"><b>83.3%</b><span>topic read correctly on 30 held-out cases, written before any fix. Pepper 0.5.2's reader scored the same.</span></div>
-      <div class="stat"><b>0 of 51</b><span>requests where 0.7 sent a made-up person's details to the AI. 0.5.2 sent them in 51 of 51.</span></div>
+      <div class="stat"><b>0 of 51</b><span>requests to the AI that would carry a made-up person's details under 0.7, built offline by its own code. Under 0.5.2: 51 of 51.</span></div>
       <div class="stat"><b>10 of 10</b><span>made-up claims caught on known cases, with no false alarms on 12 innocent ones. Other phrasings can get through.</span></div>
       <div class="stat"><b>not recorded</b><span>live answers from the free AI. It refused all 13 requests on 2026-12-17, so that comparison is untested.</span></div>
     </div>
@@ -159,7 +159,7 @@
     <ul class="facts">
       <li><b>Never sends.</b> Pepper fills the chat box and stops. You read it and press send.</li>
       <li><b>No API keys.</b> 0.7 removed every keyed provider and deletes keys older versions stored. A test checks that no code reads an API-key variable.</li>
-      <li><b>Who you are stays out.</b> Your role, field, goals and memories go into no prompt and no AI request.</li>
+      <li><b>Who you are stays out.</b> Your role, field, goals and memories go into no rewrite and no AI request. The one place a goal or a recurring task appears is a suggested prompt in the panel, built from it, which goes in only if you click it.</li>
       <li><b>Honest limits.</b> The browser tests use mock copies of the AI sites, so a real site's redesign can break Pepper without a test failing. The free AI is a third-party service, and it was refusing requests on 2026-12-17.</li>
     </ul>
     <div class="cta-end">

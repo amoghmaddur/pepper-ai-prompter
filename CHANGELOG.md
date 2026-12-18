@@ -8,8 +8,10 @@
   - or no AI at all, if you pick "None".
 
   Updating deletes any key an older version stored, and no message can store one again.
-- **A privacy check before the free AI.** Pepper never sends the free AI text that looks like a password, an API key or token, a private key, an ID number or a card number. It writes the prompt itself and says why. File text never goes to the free AI either.
-- **Made-up claims about you come out.** Pepper never tells the AI who you are. So if the AI's rewrite says something about you that you never typed ("I'm a graduate student…"), Pepper takes it out and shows it as an assumption you can add back or drop.
+- **A privacy check before the free AI.** Pepper doesn't send the free AI text that its check recognises as a password, an API key or token, a private key, an ID number or a card number, in what you typed or in your preferences. It writes the prompt itself and says why. The check knows certain shapes; a password with no digit, or a key with spaces in it, gets through. File text never goes to the free AI; file names do.
+- **Made-up claims about you come out.** Pepper never tells the AI who you are. So if the AI's rewrite says something about you that you never typed ("I'm a graduate student…"), in a sentence shape Pepper knows, Pepper takes it out and shows it as an assumption you can add back or drop. Some shapes get through, such as "my 5 years of experience".
+- **Real words stay as you typed them.** The spelling fixer used to turn real words into others ("print" into "point", "shirt" into "short"). It now leaves alone every word in a standard English dictionary (SCOWL), and still fixes typos like "chiken".
+- **A blank request is refused.** Improving an empty box, or one with only punctuation, used to produce the prompt ".".
 - **A broken free AI isn't asked again on every rewrite.** If the service refuses a request for a reason other than load, Pepper leaves it alone for ten minutes and writes prompts itself. On 2026-12-17 the service refused every keyless request (see `data/recorded/outage-2026-12-18.json`).
 - **The reader makes fewer mistakes.** These fixes come from the errors in the first evaluation run (`reports/` at commit `3f19cd7`), on the main cases only:
   - a keyword no longer matches inside another word ("photo" in "photosynthesis");

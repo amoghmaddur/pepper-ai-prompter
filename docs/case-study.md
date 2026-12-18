@@ -4,7 +4,7 @@ A case study of Pepper 0.7, a browser extension, and the harness I built to chec
 
 ## In short
 
-Pepper rewrites a rough message to an AI chat into a clear one and puts it back in the chat box. You still press send. Version 0.5.2 sent the user's whole profile with every request, and the AI used it where it didn't belong. Version 0.7 sends none of it. On the same 51 test requests, a made-up person's details reached the AI in 51 requests under 0.5.2 and in 0 under 0.7. A positive and a negative control show that the scan behind those numbers works. What the harness cannot tell you is whether Pepper's rewrites get better answers. Nothing in the repository measures that, and this page doesn't claim it.
+Pepper rewrites a rough message to an AI chat into a clear one and puts it back in the chat box. You still press send. Version 0.5.2 sent the user's whole profile with every request, and the AI used it where it didn't belong. Version 0.7 sends none of it. On the same 51 test requests, a made-up person's details went into all 51 of the requests 0.5.2 would send to an AI, and into none of the requests 0.7 would send. The requests were built offline by each version's own code; no AI was called. A positive and a negative control show that the scan behind those numbers works. What the harness cannot tell you is whether Pepper's rewrites get better answers. Nothing in the repository measures that, and this page doesn't claim it.
 
 ## The problem
 
@@ -15,7 +15,7 @@ Earlier versions of Pepper fixed vagueness the obvious way. They asked a few que
 - **A privacy cost.** Personal details went to a third-party AI on every request, including requests that had nothing to do with them.
 - **A correctness risk.** The AI used the details anyway. My degree and "software engineer" turned up in prompts about other things. In a cover letter, a sentence like "I'm a graduate student in software" is a claim made in your name that you never typed.
 
-Earlier versions also needed an API key, which is a liability to anyone who pastes one into a browser extension.
+Earlier versions also asked for an API key, which is a liability to anyone who pastes one into a browser extension.
 
 ## What I built
 
@@ -40,7 +40,7 @@ flowchart LR
 In a few sentences:
 - A rule-based reader (`pepper-extension/lib/core.js`) works out what kind of request it is, what it's about, which details you gave, and what only you could add. It runs instantly, offline, and can say why it read a request the way it did.
 - Pepper's own writer drafts a prompt from that reading straight away. If an AI is available, the AI rewrites it, using the reading as hints: Chrome's on-device AI first, then a free service that needs no key. Pepper never tells the AI who you are.
-- Two checks guard the AI path. `secretIn` keeps anything shaped like a credential, an ID or a card number away from the free service. `dropInvented` takes out any claim about you that you never typed and shows it as an assumption you can add back.
+- Two checks guard the AI path. `secretIn` keeps text in the credential, ID and card-number shapes it knows away from the free service. `dropInvented` takes out claims about you that you never typed, in the sentence shapes it knows, and shows them as assumptions you can add back. Both miss shapes they don't know (see Failure modes).
 - Pepper never presses send.
 
 The harness beside it runs offline with no model and no key:
@@ -52,15 +52,16 @@ The harness beside it runs offline with no model and no key:
 
 ## The measurable improvement
 
-**Who-you-are details sent to the AI: 51 of 51 requests in v0.5.2, 0 of 51 in v0.7.0.**
+**Who-you-are details in the requests sent to the AI: 51 of 51 in v0.5.2, 0 of 51 in v0.7.0.**
 
-The harness gives a made-up person 9 distinctive details, runs the same 51 everyday requests through each version, and scans every AI request and every draft for those details. A scan that finds nothing could just be broken, so two controls run with it. The positive control requires the scan to catch v0.5.2, which it does in 51 of 51 requests. The negative control requires 0 hits when there is no profile, so the scan isn't matching words that are in the requests anyway. v0.6.0 also scores 0 of 51. v0.5.2's own drafts carried the details in 15 of 51, or 29.4%.
+The harness gives a made-up person 9 distinctive details, runs the same 51 everyday requests through each version, and scans every AI request and every draft for those details. Each request is built by that version's own code exactly as it would be sent; the scan reads it before anything is sent, so no AI is needed. A scan that finds nothing could just be broken, so two controls run with it. The positive control requires the scan to catch v0.5.2, which it does in 51 of 51 requests. The negative control requires 0 hits when there is no profile, so the scan isn't matching words that are in the requests anyway. v0.6.0 also scores 0 of 51. v0.5.2's own drafts carried the details in 15 of 51, or 29.4%.
 
 What did not improve, stated with the same care:
 - **Reading the topic of a new request.** On 30 held-out cases, written before any fix and never used to choose one, Pepper reads the topic right in 83.3% (25 of 30). That is the same as v0.5.2's reader. On the main cases it scores 96.9%, but that figure is inflated, because the fixes were chosen from those cases. It was 84.4% before them.
+- **Asking for what only you have, on new requests.** The fix that stopped Pepper asking for code it didn't need also stopped it asking for the code in one held-out request that needed it ("my react component re-renders infinitely, help"). On the held-out set it now asks in 1 of the 2 cases that need it; before the fixes it asked in both, with one false alarm.
 - **Live answers.** On the evening the comparison against a plain "improve this prompt" instruction was to be recorded, the free AI refused all 13 requests. Nothing was estimated in their place.
 
-The harness also catches the bugs it was built for. Each of the reader's seven regression tests came from an error the first run found. All seven fail on the engine before the fixes and pass after them, and `npm run doctor` repeats that check on every run.
+The harness also catches the bugs it was built for. The reader's seven regression tests came from errors the first run found on the main cases; all seven fail on the engine before the fixes and pass after them. Seven more came from an independent review before handing in, which found that the spelling fixer turned real words into others ("how do i print a list" became "How do I point a list") and that a blank request came back as the prompt ".". Those fail on the engine before the fix and pass after it. `npm run doctor` repeats both checks on every run.
 
 ## Verified and inferred
 
@@ -76,8 +77,9 @@ The harness also catches the bugs it was built for. Each of the reader's seven r
 ## Failure modes
 
 - **Drift.** The code changes and the report doesn't. Each report stores the sha256 of every input, and the doctor fails until the evaluation runs again.
-- **Claims in shapes the check doesn't know.** In deliberate break attempts, 2 of 10 phrasings got past the made-up-claim check, such as "Highlight my 5 years of experience".
-- **Secrets in shapes the check doesn't know.** 3 of 8 privacy break attempts got through: a password with no digit, a key with spaces in it, and a key split over two lines.
+- **Claims in shapes the check doesn't know.** In deliberate break attempts, 2 of the 6 claims meant to be caught got past the made-up-claim check, such as "Highlight my 5 years of experience".
+- **Secrets in shapes the check doesn't know.** 3 of the 6 secrets in the privacy break attempts got through: a password with no digit, a key with spaces in it, and a key split over two lines. File names, unlike file text, do go to the free AI.
+- **A real word "fixed" into another.** Before the last fix, the spelling fixer turned "print" into "point". The words-kept figure couldn't see it, because it checks 66 chosen terms. Pepper now leaves alone every word in a standard English dictionary (SCOWL); a word missing from it can still be changed.
 - **A third-party AI that changes or stops.** On 2026-12-17 the free service refused every request. Pepper falls back to its own writer and says so, and the browser tests check that path.
 - **Labels that share the reader's blind spots.** The same tool drafted both. The held-out set, the v0.5.2 baseline and the arguable-case figures expose some of that, but no second person labelled the cases.
 - **Mock sites.** The browser tests run against local copies of the AI sites. A real redesign could break Pepper's box detection with no test failing.
@@ -104,7 +106,7 @@ The harness also catches the bugs it was built for. Each of the reader's seven r
 
 ## How I worked
 
-The idea, the verification, the orchestration and the oversight are mine. I used Claude Code (Claude Opus 5.5) as a directed tool. It drafted the code, the tests, the case files and first drafts of the documents, ran the checks, and reported what failed. I found the problems that drove each version by using Pepper myself. I gave each prediction its confidence before the harness existed, and decided what shipped and what was cut. I stayed skeptical of what the tool reported, which is why the evidence includes the runs that failed. One prediction missed outright: I expected the topic reader to reach the 85% bar, and on new requests it didn't.
+The idea, the verification, the orchestration and the oversight are mine. I used Claude Code (Claude Opus 5.5) as a directed tool. It drafted the code, the tests, the case files and first drafts of the documents, ran the checks, and reported what failed. I found many of the problems that drove each version by using Pepper myself; others came from reviews and from the course's rule against API keys. I gave each prediction its confidence before the harness existed, and decided what shipped and what was cut. I stayed skeptical of what the tool reported and asked for every result to be verified, then verified again. That second pass, an independent review, found the spelling bug and a misdescribed held-out case that the first pass had missed. One prediction missed outright: I expected the topic reader to reach the 85% bar, and on new requests it didn't.
 
 ## What's next
 

@@ -7,7 +7,7 @@ Version 0.7.0 · a Chrome, Brave and Edge extension (Manifest V3) · MIT licence
 
 ## Why do you believe it?
 
-This README answers that question in four parts. It says what Pepper is, how to run it from a fresh clone, how I checked it (results included, each with the command that reproduces it), and why I built it this way. The numbers in part 3 are written by a script, not by hand. `npm run doctor` fails if anyone edits them.
+This README answers that question in four parts. It says what Pepper is, how to run it from a fresh clone, how I checked it (results included, each with the command that reproduces it), and why I built it this way. The results table in part 3 is written by a script, not by hand, and `npm run doctor` fails if anyone edits it or the report behind it. Counts quoted in the prose, such as "51 of 51", are not recomputed that way; [ATTESTATION.md](ATTESTATION.md) traces each one to the script that printed it.
 
 ### 1. What it is (overview)
 
@@ -21,11 +21,11 @@ Pepper is a browser extension for people who talk to AI chats.
 
 Then it rewrites the message so the AI understands exactly that, and puts it back in the box. You still press send. In a site's search box, Pepper does the same for a search.
 
-**The problem it solves.** I built it because my own prompts were vague, and fixing them by hand every time was slow. The earlier versions taught me a second problem: Pepper itself was putting my job and my degree into prompts that had nothing to do with them. So the rule since 0.6 is that **Pepper writes from what you want, never from who you are.** In 0.7 it also checks the AI's rewrite for claims about you that you never typed, and takes them out.
+**The problem it solves.** I built it because my own prompts were vague, and fixing them by hand every time was slow. The earlier versions taught me a second problem: Pepper itself was putting my job and my degree into prompts that had nothing to do with them. So the rule since 0.6 is that **Pepper writes from what you want, never from who you are.** In 0.7 it also checks the AI's rewrite for claims about you that you never typed, and takes out the ones written in sentence shapes it knows. The break attempts in [`HONEST_RUN.md`](HONEST_RUN.md) show two shapes it misses.
 
 **Who writes the rewrite.** Three writers, in this order, and Pepper tells you which one wrote each prompt:
 1. Chrome's on-device AI, when the computer has it. Nothing leaves the machine.
-2. A free AI service that needs no key (`text.pollinations.ai`). Text that looks like a password, key, card or ID number is never sent to it, and neither is file text.
+2. A free AI service that needs no key (`text.pollinations.ai`). Text that Pepper's privacy check recognises as a password, key, card or ID number is not sent to it, and neither is file text (file names are). The check knows certain shapes: a password with no digit, or a key with spaces in it, gets through (HONEST_RUN.md, section 3b).
 3. Pepper's own rule-based writer, which needs no AI at all. Choose "None" in settings and Pepper uses only this.
 
 **What else is in the extension:**
@@ -80,10 +80,11 @@ What each command does:
   - privacy: no credentials in the files or in git history, no personal email addresses, no private files, and `.gitignore` covers private data;
   - honesty: the version is consistent, there are no placeholders, the AI-instructions file and human card match, every named command exists, every report was written by a script, and every percentage in the docs traces to a script-written report or the run log (a confidence or a bar has to say so on its line).
 - `npm run eval` runs the gate first and refuses to go on if any check fails. Then it computes every number from the records and runs a plausibility audit. Only if the audit passes does it write `reports/eval-latest.md` and `.json` and update the results and examples in this README. Either way it appends to `RUN_LOG.md`.
-- `npm run doctor` runs the gate again, recomputes the latest report, checks that its plausibility audit passed, and checks this README against it. It also checks that the reader's regression tests still fail on the engine from before their fixes, so a test weakened until it passes on broken code fails the doctor.
+- `npm run doctor` runs the gate again, recomputes the latest report, checks that its plausibility audit passed, and checks this README against it. It also checks that both sets of regression tests (the reader's, and the spelling and blank-input ones) still fail on the engine from before their fixes, so a test weakened until it passes on broken code fails the doctor. Its `RUN_LOG.md` entry says when files other than the log had uncommitted changes.
 - `npm run verify` runs all four in order and stops at the first failure.
 - `npm run break` runs the deliberate break attempts in [`HONEST_RUN.md`](HONEST_RUN.md): inputs written to get past the checks. It prints what happened and changes nothing.
-- `node scripts/against.js 8d0a524 pepper-tests/unit/reader.test.js` runs one test file against the prompt engine as it was at an earlier commit, here the one before the reader fixes. It changes no file.
+- `node scripts/against.js 8d0a524 pepper-tests/unit/reader.test.js` runs one test file against the prompt engine as it was at an earlier commit, here the one before the reader fixes. It changes no file. `node scripts/against.js ac66e44 pepper-tests/unit/realwords.test.js` does the same for the spelling and blank-input fixes.
+- `node scripts/realwords.js <en_US.dic> <en_US.aff>` rebuilds the list of real English words the spelling fixer leaves alone, from the hunspell en_US dictionary (SCOWL). It needs a copy of that dictionary; MiKTeX and LibreOffice install one.
 - `npm run record -- --show c01` prints exactly what Pepper sends to the AI for one case (and what v0.5.2 and a plain instruction would send), offline. It sends nothing.
 
 #### Browser tests (optional)
@@ -111,7 +112,7 @@ These run in a real Chromium with the extension loaded, against mock copies of t
 
 **Known-answer cases.**
 - [`data/eval/cases.json`](data/eval/cases.json) has labelled chat requests, junk and prompt-injection attempts, follow-ups, searches, Ask AI selections, and two sets of sentences for the made-up-claim check (claims to catch, claims to leave alone).
-- [`data/eval/heldout.json`](data/eval/heldout.json) is a second set, written after the first computation and before any fix. No fix was chosen from it.
+- [`data/eval/heldout.json`](data/eval/heldout.json) is a second set, written after a first computation on the main cases and before any fix. That first computation was made with an option that skipped the gate and the log, so it is not in `RUN_LOG.md`; the option has since been removed. No fix was chosen from the held-out set.
 - Each label is the answer a person would expect from the request, fixed before the harness ran. Where two answers are both fair, the case lists both and is marked arguable, and the report also gives the accuracy with those cases left out.
 - The cases were drafted with Claude Code under my direction, the same tool that drafted the reader. That shared origin is a known risk (failure mode 4 in [the card](recipes/pepper.card.md)); the held-out set and the v0.5.2 baseline are there to expose it.
 
@@ -128,12 +129,14 @@ These run in a real Chromium with the extension loaded, against mock copies of t
 
 **Each check fails on the bug it targets.** A check that passes on broken code tests nothing, so each one was also run on the broken version:
 - The leak scan catches v0.5.2, which sent the profile, in 51 of 51 AI requests, and finds nothing in v0.6.0 or v0.7.0 (0 of 51 each, in the results below).
-- The reader's seven regression tests, one for each error the first run found, fail 7 of 7 on the engine before the fixes (commit `8d0a524`) and pass 7 of 7 after them (commit `99eb811`). `scripts/against.js` shows this, and `npm run doctor` repeats it on every run.
-- The doctor fails when a number in the report or a result in this README is edited by hand, or when a document claims a percentage no script produced. It passes again once the edit is undone.
+- The reader's seven regression tests, written with the fixes for the errors the first run found on the main cases, fail 7 of 7 on the engine before the fixes (commit `8d0a524`) and pass 7 of 7 after them (commit `99eb811`).
+- Seven more cover two errors an independent review found after the second run: the spelling fixer turned real words into others ("how do i print a list" became "How do I point a list"), and a blank request came back as the prompt ".". They fail 7 of 7 on the engine at commit `ac66e44` and pass 7 of 7 after the fix (commit `f7716af`). `scripts/against.js` shows both sets, and `npm run doctor` repeats them on every run.
+- The doctor fails when a number in the report or a result in this README is edited by hand, or when a document has a percentage that appears in no script-written report. It passes again once the edit is undone.
+- The plausibility audit stops a run that turns a blank request into a prompt. With that refusal switched off for one run, `npm run eval` published nothing and exited with code 1.
 
 The outputs are pasted in [`HONEST_RUN.md`](HONEST_RUN.md).
 
-**Results.** Written by `npm run eval`. The full report, including every case Pepper got wrong, is [`reports/eval-latest.md`](reports/eval-latest.md).
+**Results.** Written by `npm run eval`, from the third run (commit `f7716af`), which gave the same numbers as the second. The full report, including every case Pepper got wrong, is [`reports/eval-latest.md`](reports/eval-latest.md).
 
 <!-- results:start -->
 <!-- written by scripts/eval.js from reports/eval-latest.json; rerun `npm run eval` to refresh. Do not edit by hand: `npm run doctor` checks it. -->
@@ -162,6 +165,7 @@ The outputs are pasted in [`HONEST_RUN.md`](HONEST_RUN.md).
 **What these checks can't tell you:**
 - whether a rewrite gets a better answer from the AI;
 - how Pepper does on what real people type (the cases were written for this harness);
+- whether every word you typed survives: "words kept" checks 66 chosen terms, and it missed the spelling fixer changing real words, which the review found;
 - how the free AI behaves on another day: on the evening of 2026-12-17, US Eastern (2026-12-18 in UTC, the date in the record), it refused every keyless request, so the live comparison couldn't be recorded (the refusals are saved in [`data/recorded/outage-2026-12-18.json`](data/recorded/outage-2026-12-18.json));
 - anything about Chrome's on-device AI, which the harness can't reach.
 
@@ -228,7 +232,7 @@ The walkthrough video and GIF in [`demo/media/`](demo/media/) were recorded with
 |---|---|
 | `pepper-extension/` | The extension: `lib/core.js` (the prompt engine and both checks), `background.js` (the only code that touches the network), `content.js` (the panel), the dashboard and the setup. |
 | `pepper-tests/` | Unit tests (`node --test`) and browser tests (Playwright, real Chromium, mock sites). |
-| `scripts/` | The harness: `eval.js`, `doctor.js`, `record-live.js`, `lib/gate.js`, `lib/metrics.js` and their tests; `break.js` (the break attempts) and `against.js` (runs a test against an older engine). |
+| `scripts/` | The harness: `eval.js`, `doctor.js`, `record-live.js`, `lib/gate.js`, `lib/metrics.js` and their tests; `break.js` (the break attempts), `against.js` (runs a test against an older engine) and `realwords.js` (builds the spelling fixer's list of real words). |
 | `recipes/` | [The instructions for an AI agent](recipes/pepper.recipe.md) and [the card for a person](recipes/pepper.card.md). |
 | `data/` | The cases, the made-up test profile, the baselines and the recordings. `data/private/` is gitignored. |
 | `reports/` | The latest evaluation report, written by `scripts/eval.js`. It is an output, never an input: `npm run doctor` recomputes it from the records and fails if it differs. |
@@ -242,13 +246,13 @@ The idea, the direction, the verification and the oversight are mine. I used Cla
 
 What I did:
 - had the idea, and decided what Pepper should do and what it must never do;
-- found the problems that drove each version by using Pepper myself (vague rewrites, too many clicks, my own details leaking into prompts, API keys);
+- found many of the problems that drove each version by using Pepper myself (vague rewrites, too many clicks, my own details leaking into prompts); others came from reviews (of v0.4, and an independent review before handing in) and from the course's rule against API keys;
 - directed Claude Code through each change and set the checks every change had to pass;
 - gave each prediction its confidence before the harness existed;
 - stayed skeptical of what the tool reported, checked the results, and decided what shipped and what was cut;
 - sign the attestation. The tool does not certify its own work.
 
-What Claude Code did, under my direction: drafted the code, the tests, the harness scripts, the case files and first drafts of the documents, ran the checks, and reported what failed.
+What Claude Code did, under my direction: drafted the code, the tests, the harness scripts, the case files and first drafts of the documents, ran the checks, ran an independent review of the repository against the course rubric, and reported what failed.
 
 Pepper itself calls an AI only as described in part 1, never with a key. The details, including what I accepted, changed and rejected, are in [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md) and [`FRICTIONAL.md`](FRICTIONAL.md).
 

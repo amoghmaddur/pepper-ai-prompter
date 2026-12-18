@@ -8,6 +8,7 @@ Starting sources and licences: Pepper started from my own idea, with no starter 
 - Chrome's built-in on-device model (the LanguageModel API) is used when the browser provides it.
 - The course's Frictional audit (github.com/nikbearbrown/frictional) is run by a GitHub workflow as a checker. It is not part of the repository.
 - The playground page loads Source Sans 3, Source Serif 4 and JetBrains Mono from Google Fonts (SIL Open Font License).
+- The hunspell en_US dictionary from SCOWL (copyright Kevin Atkinson, permissive licence) was used by scripts/realwords.js to build the list of real words the spelling fixer leaves alone. The dictionary is not in the repository; the list in core.js names its source.
 
 What I personally attempted or built:
 - The idea: a tool that turns my own vague prompts into clear ones, in place, with as few clicks as possible.
@@ -25,8 +26,16 @@ What I personally attempted or built:
 What Claude contributed, and the model identifier: Claude Code, running Claude Opus 5.5 (model id claude-opus-5-5), used as a directed tool across every version. Under my direction it:
 - drafted the extension's code and its unit and browser tests;
 - drafted the harness (scripts/), the case files (data/eval/), the AI instructions file and the card (recipes/), first drafts of these documents, the case study and the pull request's description;
-- proposed the four prediction questions, which I gave confidences to;
-- ran the tests, the evaluation, the break attempts and the audit, and reported what failed, including its own mistakes (two misses in its first claim check, a browser-test wait that could never fail, a plausibility check that failed on text values, and a working copy of RUN_LOG.md it reverted by mistake and restored from a copy, losing one passing gate entry);
+- proposed the four prediction questions and their thresholds (including the 85% bar), which I gave confidences to;
+- ran the tests, the evaluation, the break attempts and the audit, and reported what failed, including its own mistakes:
+  - two misses in its first claim check;
+  - a browser-test wait that could never fail;
+  - a plausibility check that failed on text values, and two that could never fail;
+  - a working copy of RUN_LOG.md it reverted by mistake and restored from a copy, losing one passing gate entry;
+  - an `eval.js --print` option that computed the numbers with no gate and no log, used for the first computation before the held-out set existed;
+  - a spelling fixer that turned real words into others ("print" into "point");
+  - a held-out regression (h04) it described as "still" missed, and a claim that the recorder had saved the outage record when a one-off command had assembled it;
+- at my request to verify everything twice, ran an independent review: a separate, read-only agent that checked the repository against the course rubric without seeing its conclusions. That review found the last three mistakes above and the overclaims corrected after it;
 - proposed the safeguards that meet the bar above: the held-out set, the ethics gate, the doctor, and the handling of the free AI's outage.
 
 What was accepted, changed, or rejected:
@@ -45,6 +54,7 @@ Proposed by Claude Code and kept in this version:
 - The ethics gate before every evaluation, the doctor after it, and the percentage check that ties every figure in the docs to a script-written report.
 - The break-attempt misses recorded as limits, not fixed on the same day they were found.
 - The doctor's check that the reader's regression tests fail on the engine before their fixes (scripts/against.js), and the unit test that keeps the free AI connector's empty answers apart from its refusals.
+- After the review: the real-words list built from a dictionary (scripts/realwords.js), refusing a blank request, the privacy check reading the system message too, the same before-and-after check for the new tests, and removing `--print`.
 
 Turned down along the way:
 - Telling the AI "use only the profile facts that matter" as the safeguard. 0.5.2 showed it doesn't hold.
@@ -59,4 +69,4 @@ What I can explain, and what remains unclear: I can explain how Pepper reads a r
 - how Pepper holds up on the real AI sites after their next redesign;
 - whether clearer prompts get real people better answers, which nothing here measures.
 
-Evidence links and commit references: commit `740d61e` (v0.3), commit `da1a93a` (v0.4), commit `88870a9` (v0.5), commit `dcbb7e2` (v0.5.2), commit `e6f1701` (v0.6), commit `44a3e0c` (predictions), commit `903d7ef` (v0.7.0), commit `8d0a524` (harness and held-out set), commit `3f19cd7` (first run), commit `99eb811` (reader fixes), commit `e766831` (second run). The process is in FRICTIONAL.md, the checks in VERIFICATION.md and HONEST_RUN.md, and every run in RUN_LOG.md.
+Evidence links and commit references: commit `740d61e` (v0.3), commit `da1a93a` (v0.4), commit `88870a9` (v0.5), commit `dcbb7e2` (v0.5.2), commit `e6f1701` (v0.6), commit `44a3e0c` (predictions), commit `903d7ef` (v0.7.0), commit `8d0a524` (harness and held-out set), commit `3f19cd7` (first run), commit `99eb811` (reader fixes), commit `e766831` (second run), commit `f7716af` (fixes from the review), commit `e280449` (third run). The process is in FRICTIONAL.md, the checks in VERIFICATION.md and HONEST_RUN.md, and every run in RUN_LOG.md.

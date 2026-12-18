@@ -8,11 +8,12 @@ Pepper 0.7: no API keys, the two checks, and the harness that validates it
 
 ## The gap it closes
 
-Pepper made claims with nothing behind them: that it no longer sends who you are to the AI, that its checks catch secrets and made-up claims, and that its reader understands requests. Nothing measured any of it, and versions 0.4 to 0.6 needed an API key.
+Pepper made claims with nothing behind them: that it no longer sends who you are to the AI, that its checks catch secrets and made-up claims, and that its reader understands requests. Nothing measured any of it, and versions 0.4 to 0.6 asked for an API key.
 
 This branch removes the keys and adds the evidence:
+- **v0.6.0 (commit `e6f1701`).** It is on my local main but was never pushed, so this pull request carries it too: Pepper reads what you meant first, then writes for where the prompt is going, and stops sending who you are.
 - **v0.7.0.** No API keys anywhere. The AI path is Chrome's on-device AI, then a free keyless service, then Pepper's own writer. Two checks guard it: `secretIn` before the free service and `dropInvented` after any AI.
-- **An offline harness** (`scripts/`, `data/eval/`, `reports/`). Labelled cases, a held-out set, and the v0.5.2 and v0.6.0 engines from this repository's history as baselines. It runs behind an ethics gate that stops on any one failure, and a plausibility audit that publishes nothing if it fails. The doctor recomputes every published number and fails on any difference, and it checks that the reader's regression tests fail on the engine before their fixes.
+- **An offline harness** (`scripts/`, `data/eval/`, `reports/`). Labelled cases, a held-out set, and the v0.5.2 and v0.6.0 engines from this repository's history as baselines. It runs behind an ethics gate that stops on any one failure, and a plausibility audit that publishes nothing if it fails. The doctor recomputes the report and the README's results and fails on any difference, and it checks that both sets of regression tests fail on the engine before their fixes.
 - **The two-customer pair:** `recipes/pepper.recipe.md` for an AI agent and `recipes/pepper.card.md` for a person, changed in the same commit.
 - **The evidence:**
   - `FRICTIONAL.md`, the process log;
@@ -23,11 +24,12 @@ This branch removes the keys and adds the evidence:
   - `HONEST_RUN.md`, the pasted runs and break attempts;
   - `RUN_LOG.md`, one entry per run;
   - a Frictional audit workflow that installs and tests the project on a clean machine.
+- **Fixes from an independent review before handing in:** the spelling fixer no longer turns real words into others ("print" into "point"), a blank request is refused, and the privacy check reads both messages. Each fix has regression tests that fail on the engine before it. A third evaluation run gave the same numbers as the second.
 - **The case study** (`docs/case-study.md`, `demo/case-study.html`) and the playground rewritten for 0.7.
 
 ## The result, in one line
 
-On the same 51 requests, a made-up person's details reached the AI in 51 under v0.5.2 and in 0 under v0.7.0. Both controls pass. On 30 held-out requests the reader is right in 83.3% (25 of 30), the same as v0.5.2's reader, so it has not improved on new requests.
+On the same 51 requests, a made-up person's details went into all 51 of the requests v0.5.2 would send to an AI, and into none of v0.7.0's (built offline; no AI was called). Both controls pass. On 30 held-out requests the reader is right in 83.3% (25 of 30), the same as v0.5.2's reader, so it has not improved on new requests.
 
 ## Course chapters it draws on
 
@@ -40,7 +42,7 @@ These are cited by number, as in the course's gap list for the Reallocation Engi
 
 ## Verified and inferred
 
-- **Verified by a script, from records in the repository:** every number in the README results and `reports/eval-latest.md`, recomputed by `npm run doctor`. The leak scan with its positive and negative controls. The regression tests failing before the fixes and passing after. 180 of 180 unit tests and 42 of 42 browser tests.
+- **Verified by a script, from records in the repository:** every number in the README results and `reports/eval-latest.md`, recomputed by `npm run doctor`. The leak scan with its positive and negative controls. Both sets of regression tests failing before their fixes and passing after. 187 of 187 unit tests and 42 of 42 browser tests, on the final code.
 - **Inferred, and labelled as such:** the case labels. They were drafted with Claude Code under my direction, the same tool that drafted the reader, and adopted as labels; no second person labelled them. The "only you have it" judgments. The expected outcome of each break attempt. My confidence in each prediction.
 - **Missing:** live answers from the free AI (it refused all 13 requests on 2026-12-17), Chrome's on-device AI, real users' requests, and behaviour on the real AI sites.
 
@@ -55,6 +57,7 @@ Whether a Pepper rewrite gets a better answer from the AI. That needs people rat
 ```
 npm run doctor -- --pre
 npm test
+npm run eval
 npm run doctor
 npm run break
 ```

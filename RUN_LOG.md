@@ -107,3 +107,22 @@ One entry per run of `npm run eval` (and of `npm run doctor`), appended by the s
 - Live: not recorded; 13/13 requests refused (data/recorded/outage-2026-12-18.json)
 - Written: reports/eval-latest.json, reports/eval-latest.md, output/eval-20261218T022314Z.json, README.md (results and examples)
 
+## 2026-12-18T02:23:35Z · eval stopped by the plausibility audit · commit e280449
+- FAIL a blank or symbol-only request is refused, not turned into a prompt: not refused: "", "   ", ".", "?!"
+- Nothing published: reports/ and README.md were left as they were. The numbers are in output/eval-20261218T022335Z.json (gitignored), for diagnosis only.
+
+## 2026-12-18T02:23:41Z · doctor · commit e280449
+- PASS: 21/21 checks passed
+
+## 2026-12-18T02:33:07Z · doctor --pre · commit e280449 (with uncommitted changes)
+- FAIL: 13/14 checks passed. Failed: no placeholders in the docs
+
+## 2026-12-18T02:33:18Z · doctor --pre · commit e280449 (with uncommitted changes)
+- PASS: 14/14 checks passed
+
+## 2026-12-18T02:33:20Z · doctor · commit e280449 (with uncommitted changes)
+- PASS: 21/21 checks passed
+
+## 2026-12-18T02:33:39Z · doctor --pre · commit e280449 (with uncommitted changes)
+- PASS: 14/14 checks passed
+
