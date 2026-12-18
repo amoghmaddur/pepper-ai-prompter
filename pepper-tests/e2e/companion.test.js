@@ -11,10 +11,12 @@ const path = require("path");
 const { launch, adopt } = require("./harness.js");
 const SHOTS = path.join(__dirname, "shots");
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
+// Waits for a condition and FAILS if it never holds. (Until 0.7 this returned quietly on timeout,
+// so a wait for the wrong text passed anyway; see FRICTIONAL.md, 2026-12-17.)
 async function until(fn, ms = 8000, step = 100) {
   const t0 = Date.now(); let v;
   while (Date.now() - t0 < ms) { v = await fn(); if (v) return v; await wait(step); }
-  return v;
+  throw new Error(`until: still not true after ${ms} ms: ${String(fn).replace(/\s+/g, " ").slice(0, 160)}`);
 }
 const P = (p, sel) => p.locator("#pepper-host").locator(sel);
 const hostWidth = (p) => p.evaluate(() => { const h = document.getElementById("pepper-host"); return h ? h.getBoundingClientRect().width : -1; });
@@ -26,11 +28,15 @@ async function closeP(p) { await wait(150); if (await P(p, "#panel").isVisible()
 test("Pepper v0.4 companion", { timeout: 300000 }, async (t) => {
   let apiCalls = [];
   const { ctx, storage, sw, extId, browser } = await launch({ open: true, grant: ["all", "notifications"], onApi: async (route) => {
-    const body = JSON.parse(route.request().postData() || "{}");
+    const raw = JSON.parse(route.request().postData() || "{}");
+    const msgs = raw.messages || [];
+    const body = { system: (msgs[0] || {}).content || "", user: (msgs[1] || {}).content || "", raw };
     apiCalls.push(body);
-    const text = /writing assistant/.test(body.system || "") ? (/five related/.test(body.system) ? "1. **Async rituals**: keeps teams in sync." : "Remote work helps many teams focus, because fewer interruptions leave longer blocks for deep work.")
+    const text = /wants to understand it/.test(body.system || "")
+      ? "===UNDERSTOOD===\nA claim that remote work helps teams focus, because fewer interruptions leave long blocks for deep work.\n===BACKGROUND===\n- Deep work means long, uninterrupted stretches on hard tasks\n- Offices interrupt often: meetings, chat and drop-ins\n===NEXT===\n- What does research say about remote work and focus?\n- How can a team protect deep-work time?\n- What are the downsides of remote work for teams?"
+      : /writing assistant/.test(body.system || "") ? (/five related/.test(body.system) ? "1. **Async rituals**: keeps teams in sync." : "Remote work helps many teams focus, because fewer interruptions leave longer blocks for deep work.")
       : "ROLE\nA\n\nCONTEXT\nB\n\nTASK\nC\n\nCONSTRAINTS\nD\n\nOUTPUT FORMAT\nE\n\nSUCCESS CRITERIA\nF\n===ASSUMPTIONS===\n- none";
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ content: [{ type: "text", text }] }) });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ choices: [{ message: { content: text } }] }) });
   } });
   const base = `chrome-extension://${extId}/`;
   const errors = [];
@@ -55,7 +61,12 @@ test("Pepper v0.4 companion", { timeout: 300000 }, async (t) => {
       await ob.click("#next"); // welcome → you
       await ob.click("#next");
       assert.match(await ob.textContent("#err"), /call you/, "name is required");
-      await ob.fill("#name", "Maya"); await ob.fill("#role", "CS grad student"); await ob.click("#next");
+      assert.equal(await ob.locator("#role").count(), 0, "no question about what she does: Pepper works from what she wants");
+      assert.deepEqual(await ob.locator("#where .card.on b").allTextContents(), ["In AI chats", "In search boxes"]);
+      await ob.fill("#name", "Maya");
+      await ob.click('#unclear .card[data-u="ask"]');
+      await ob.screenshot({ path: path.join(SHOTS, "v06-onboarding-you.png") });
+      await ob.click("#next");
       await ob.click("#next"); assert.match(await ob.textContent("#err"), /at least one/);
       await ob.click('#sites .card[data-n="Claude"]'); await ob.click('#sites .card[data-n="ChatGPT"]');
       // cards stay in their fixed order (ChatGPT, Claude, …); the badge shows the order Maya tapped them
@@ -78,6 +89,8 @@ test("Pepper v0.4 companion", { timeout: 300000 }, async (t) => {
       assert.deepEqual(s.pepper_profile.answers.q1, ["Claude", "ChatGPT"]);
       assert.ok(!("q5" in s.pepper_profile.answers) && !("q6" in s.pepper_profile.answers), "how Pepper should act isn't asked up front");
       assert.equal(s.pepper_settings.provider, "auto", "an AI is on without asking");
+      assert.deepEqual([s.pepper_settings.unclear, s.pepper_settings.improveButton, s.pepper_settings.searchButton], ["ask", true, true]);
+      assert.ok(!("q3" in s.pepper_profile.answers), "nothing about her job is stored");
       await storage.patch("pepper_settings", { provider: "none" }); // the next checks are about Pepper with no AI
       assert.equal(s.pepper_profile.answers.focus, "morning");
       assert.equal(s.pepper_settings.floating, "ai");
@@ -182,19 +195,19 @@ test("Pepper v0.4 companion", { timeout: 300000 }, async (t) => {
       await cl.close();
     });
 
-    await t.test("Writing helper with a key: Improve and Similar ideas come from the model, with the text as data", async () => {
+    await t.test("Writing helper with the free AI: Improve comes from the AI, with the text as data", async () => {
       await closeP(page);
-      await storage.setKey("anthropic", "sk-ant-test"); await wait(300);
+      await storage.useFreeAI(); await wait(300);
       await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById("para")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); });
       await P(page, "#pill").waitFor({ state: "visible", timeout: 4000 });
       await P(page, "#pillFix").click();
       apiCalls = [];
       await P(page, '#fixKinds .kind[data-k="improve"]').click();
-      await until(async () => (await P(page, "#fixMeta").textContent()) === "From your model");
+      await until(async () => (await P(page, "#fixMeta").textContent()) === "From your AI");
       assert.match(await P(page, "#fixText").textContent(), /fewer interruptions/);
-      assert.match(apiCalls[0].messages[0].content, /^<text>\nRemote work boosts focus/);
+      assert.match(apiCalls[0].user, /^<text>\nRemote work boosts focus/);
       assert.ok(!apiCalls[0].system.includes("Remote work boosts"), "the text is not in the instructions");
-      await storage.setKey("none"); await wait(300);
+      await storage.noAI(); await wait(300);
       await P(page, "#close").click();
     });
 
@@ -215,6 +228,73 @@ test("Pepper v0.4 companion", { timeout: 300000 }, async (t) => {
       assert.match(txt, /SOURCE FILES[\s\S]*<file name="page: Remote work notes">[\s\S]*URL: https:\/\/example\.org\//);
       assert.equal(await cl.evaluate(() => window.__sent.length), 0);
       await cl.close();
+    });
+
+    await t.test("Ask AI: the selection is explained with its background, and a next question becomes a prompt for Claude", async () => {
+      await closeP(page);
+      await storage.useFreeAI(); await wait(300);
+      await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById("para")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); });
+      await P(page, "#pill").waitFor({ state: "visible", timeout: 4000 });
+      apiCalls = [];
+      await P(page, "#pillAsk").click();
+      await until(async () => /^What it is: A claim that remote work helps teams focus/.test(await P(page, "#askWhat").textContent()), 6000);
+      assert.match(apiCalls[0].system, /explain it, don't write a prompt/);
+      assert.match(apiCalls[0].user, /<selection>\nRemote work boosts focus/);
+      assert.match(apiCalls[0].user, /<page>\nRemote work notes \(https:\/\/example\.org\/\)\n<\/page>/);
+      assert.deepEqual(await P(page, "#askBg li").allTextContents(), ["Deep work means long, uninterrupted stretches on hard tasks", "Offices interrupt often: meetings, chat and drop-ins"]);
+      assert.equal(await P(page, "#askNext .next").count(), 3);
+      assert.equal(await P(page, "#askFix").isVisible(), false, "page text isn't her writing, so no 'improve my writing'");
+      await page.screenshot({ path: path.join(SHOTS, "v06-ask.png") });
+      // keep it: the selection and its background go to the Pocket
+      await P(page, "#askSave").click();
+      const kept = await until(async () => ((await storage.get("pepper_pocket")) || []).find(i => /^About: Remote work boosts focus/.test(i.title || "")));
+      assert.match(kept.text, /What it is: A claim that remote work helps teams focus[\s\S]*- Deep work means/);
+      // ask next: the question and the selection go to Write, where Pepper writes the prompt for her AI
+      await P(page, "#askNext .next").first().click();
+      await P(page, "#result").waitFor({ state: "visible", timeout: 6000 });
+      const raw = await P(page, "#raw").inputValue();
+      assert.match(raw, /^What does research say about remote work and focus\?\n\n“Remote work boosts focus for many teams/);
+      assert.match(raw, /\(from “Remote work notes”, https:\/\/example\.org\/\)/);
+      assert.equal(await P(page, "#insert").textContent(), "Send to Claude");
+      await storage.noAI(); await wait(300);
+      await closeP(page);
+    });
+
+    await t.test("Ask AI with no AI on: Pepper still says what it is and offers questions; on her own writing it offers to improve it", async () => {
+      await page.evaluate(() => { const n = document.getElementById("notes"); n.focus(); n.select(); });
+      await P(page, "#pill").waitFor({ state: "visible", timeout: 4000 });
+      await P(page, "#pillAsk").click();
+      await until(async () => /^What it is:/.test(await P(page, "#askWhat").textContent()), 4000).catch(() => {});
+      assert.match(await P(page, "#askWhat").textContent(), /^What it is: A passage of 10 words from “Remote work notes”\./);
+      assert.equal(await P(page, "#askNext .next").count(), 4);
+      assert.match(await P(page, "#askNext .next").first().textContent(), /^Explain this in plain words\./);
+      assert.match(await P(page, "#askBg").textContent(), /Turn on an AI and I'll explain the background here/);
+      assert.equal(await P(page, "#askFix").isVisible(), true, "it's text she's writing, so improving it is one click away");
+      await P(page, "#askFix").click();
+      await P(page, '[data-view="fix"]').waitFor({ state: "visible", timeout: 3000 });
+      assert.equal(await P(page, "#fixIn").inputValue(), "I think the plan is good, but I don't know");
+      await closeP(page);
+    });
+
+    await t.test("Search box: Improve turns a rough search into a sharper one, in the box, with Undo", async () => {
+      await page.evaluate(() => getSelection().removeAllRanges());
+      await page.click("#siteSearch");
+      await page.keyboard.type("chickent curry recipe indian spicy full");
+      await P(page, "#imp").waitFor({ state: "visible", timeout: 3000 }).catch(async (e) => {
+        const info = await page.evaluate(() => { const r = document.getElementById("pepper-host").shadowRoot;
+          return { imp: r.getElementById("imp").className, mode: r.getElementById("imp").dataset.mode, wrapHidden: r.getElementById("wrap").hidden, panel: r.getElementById("panel").className, active: document.activeElement && document.activeElement.id, value: document.getElementById("siteSearch").value }; });
+        console.log("search chip debug", JSON.stringify(info), JSON.stringify(await storage.get("pepper_settings")), JSON.stringify(await storage.get("pepper_ui")));
+        throw e;
+      });
+      assert.equal(await P(page, "#imp").getAttribute("data-target"), "search");
+      await page.screenshot({ path: path.join(SHOTS, "v06-search-chip.png") });
+      await P(page, "#imp").click();
+      await until(async () => (await page.inputValue("#siteSearch")) === "spicy Indian chicken curry recipe", 4000);
+      await until(async () => /^Got it\. You're looking for a recipe: spicy Indian chicken curry\./.test(await P(page, "#toast").textContent()), 3000);
+      await P(page, "#imp").click(); // Undo
+      await until(async () => (await page.inputValue("#siteSearch")) === "chickent curry recipe indian spicy full", 3000);
+      await page.fill("#siteSearch", "");
+      await page.click("h1");
     });
 
     let resumeId;

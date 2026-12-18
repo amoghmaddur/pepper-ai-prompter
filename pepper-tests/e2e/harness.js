@@ -1,4 +1,4 @@
-// Lets context.route() see the extension service worker's fetches (the model API mock).
+// Lets context.route() see the extension service worker's fetches (the free AI mock).
 process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS = "1";
 const { chromium } = require("playwright");
 const fs = require("fs"), path = require("path"), os = require("os");
@@ -59,7 +59,7 @@ async function launch({ open = false, grant = [], onApi, launchOptions = {} } = 
   });
   await ctx.route("**/*", async (route) => {
     const u = new URL(route.request().url());
-    if (u.host === "api.anthropic.com" && onApi) return onApi(route);
+    if (u.host === "text.pollinations.ai" && onApi) return onApi(route);
     const page = PAGES[u.host];
     if (page && route.request().resourceType() === "document") return route.fulfill({ status: 200, contentType: "text/html", body: page });
     if (u.protocol === "chrome-extension:") return route.continue();
@@ -84,8 +84,13 @@ async function launch({ open = false, grant = [], onApi, launchOptions = {} } = 
       c[site] = { learning: on }; await chrome.storage.local.set({ pepper_consent: c });
     }, [site, on])
   };
-  /** Saves a model key the way the dashboard does: into the worker's vault, never into storage. */
-  storage.setKey = (provider, key) => sw.evaluate(([p, k]) => setKey(p, k), [provider, key]);
+  /** Turns on the free AI (Automatic, with Chrome's on-device AI skipped so the mock answers) and lifts its
+      one-answer-per-45-seconds limit for this test browser, so every call reaches the mock. No key: Pepper has none. */
+  storage.useFreeAI = async () => {
+    await storage.patch("pepper_settings", { provider: "auto", builtin: false });
+    await sw.evaluate(() => { if (!self.__pepperNoLimit) self.__pepperNoLimit = setInterval(() => { freeUntil = 0; freeDownUntil = 0; }, 20); });
+  };
+  storage.noAI = () => storage.patch("pepper_settings", { provider: "none" });
   /** Finishes setup the way onboarding would, merging any test-specific answers and settings. */
   storage.completeSetup = async (answers = {}, settings = {}) => {
     await storage.set({ pepper_profile: { answers: { ...SETUP_ANSWERS, ...answers }, completed: true } });

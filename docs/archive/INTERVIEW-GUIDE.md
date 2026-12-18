@@ -1,5 +1,7 @@
 # Interview guide — Pepper — The Personal AI Prompter
 
+> Archived on 2026-12-17. This is a v0.3-era planning draft. No interview results from it are in this repository, and it describes features (model keys, profile-based prompts) that Pepper no longer has. It is kept for the project's history only.
+
 **Draft from Boondoggle step C13 (trust T3: Claude drafted it, the product owner decides). It must be approved before the first interview.**
 
 30 minutes, one participant at a time. Participants: five graduate students who are looking for jobs and use two or more AI chat sites.

@@ -1,4 +1,4 @@
-/* Pepper — The Personal AI Prompter · onboarding (v0.4).
+/* Pepper — The Personal AI Prompter · onboarding (v0.7).
    One question per screen. Pepper's features stay locked until every required
    answer is in (A.REQUIRED plus where Pepper floats). Optional steps can be
    skipped. All writes go through the worker's serialized queue. */
@@ -10,7 +10,7 @@ const store = (op) => chrome.runtime.sendMessage({ type: "STORE", op });
 const STEPS = ["welcome", "you", "sites", "uses", "focus", "float", "powers", "kit", "done"];
 const USES = C.QUESTIONS.find(q => q.id === "q2").opts;
 let step = 0;
-let D = { answers: {}, settings: {}, details: {}, features: A.defaultFeatures(), learn: false, nudge: false, floating: null };
+let D = { answers: {}, settings: {}, details: {}, features: A.defaultFeatures(), learn: false, nudge: false, floating: null, where: ["chat", "search"], unclear: "guess" };
 
 /* ---------------- the buddy: Pepper changes mood as you go ---------------- */
 const pep = (mood) => `<svg viewBox="0 0 48 48" class="pep ${mood}"><defs><radialGradient id="bg" cx="34%" cy="28%" r="78%"><stop offset="0" stop-color="#86C29D"/><stop offset=".32" stop-color="#3E7A59"/><stop offset=".74" stop-color="#22513A"/><stop offset="1" stop-color="#163826"/></radialGradient></defs>
@@ -30,6 +30,8 @@ async function load() {
   D.details = { ...(s.pepper_details || {}) };
   D.features = { ...A.defaultFeatures(), ...(st.features || {}) };
   D.floating = st.floating === "ai" || st.floating === "everywhere" ? st.floating : null;
+  D.where = [st.improveButton !== false && "chat", st.searchButton !== false && "search"].filter(Boolean);
+  D.unclear = st.unclear === "ask" ? "ask" : "guess";
   D.consent = s.pepper_consent || {};
   D.learn = D.learnInitial = C.SITES.some(x => D.consent[x.id] && D.consent[x.id].learning);
   D.nudge = !!D.features.reminders;
@@ -42,11 +44,21 @@ async function load() {
 const R = {
   welcome: { render() { $("updateNote").hidden = location.hash !== "#update"; }, check: () => "" },
   you: {
-    render() { $("name").value = D.answers.name || ""; $("role").value = D.answers.q3 || ""; setTimeout(() => $("name").focus(), 50); },
+    render() {
+      if (!$("name").value) $("name").value = D.answers.name || "";
+      $("where").innerHTML = A.HELP_WHERE.map(w => `<button type="button" class="card ${D.where.includes(w.id) ? "on" : ""}" data-w="${w.id}" aria-pressed="${D.where.includes(w.id)}"><b>${esc(w.label)}</b><small>${esc(w.hint)}</small></button>`).join("");
+      $("where").querySelectorAll(".card").forEach(b => b.onclick = () => {
+        D.where = D.where.includes(b.dataset.w) ? D.where.filter(x => x !== b.dataset.w) : [...D.where, b.dataset.w];
+        D.answers.name = $("name").value.trim(); R.you.render(); clearErr();
+      });
+      $("unclear").innerHTML = A.UNCLEAR.map(u => `<button type="button" class="card ${D.unclear === u.id ? "on" : ""}" data-u="${u.id}" aria-pressed="${D.unclear === u.id}"><b>${esc(u.label)}</b><small>${esc(u.hint)}</small></button>`).join("");
+      $("unclear").querySelectorAll(".card").forEach(b => b.onclick = () => { D.unclear = b.dataset.u; D.answers.name = $("name").value.trim(); R.you.render(); clearErr(); });
+      $("name").oninput = () => { if ($("name").value.trim()) clearErr(); };
+      setTimeout(() => { if (document.activeElement === document.body) $("name").focus(); }, 50);
+    },
     check() {
-      D.answers.name = $("name").value.trim(); D.answers.q3 = $("role").value.trim();
+      D.answers.name = $("name").value.trim();
       if (!D.answers.name) return "Tell me what to call you.";
-      if (!D.answers.q3) return "A few words about what you do, please. It shapes every prompt.";
       return "";
     }
   },
@@ -194,10 +206,11 @@ async function saveProgress() {
   await store({ op: "set", key: "pepper_profile", value: { answers: D.answers, completed: false } });
 }
 async function finish() {
-  const settingsPatch = { onboarded: true, floating: D.floating, features: D.features };
+  const settingsPatch = { onboarded: true, floating: D.floating, features: D.features, unclear: D.unclear,
+    improveButton: D.where.includes("chat"), searchButton: D.where.includes("search") };
   // An AI is on without asking: Automatic, unless an AI was already chosen. Finish is a click, so
   // Chrome's on-device model can start downloading here when this computer can run it.
-  if (!D.settings.provider || D.settings.provider === "none") await chrome.runtime.sendMessage({ type: "SET_KEY", provider: "auto" });
+  if (!D.settings.provider || D.settings.provider === "none") await chrome.runtime.sendMessage({ type: "SET_PROVIDER", provider: "auto" });
   self.PepperLocalAI.status().then(st => { if (st === "downloadable") self.PepperLocalAI.enable(); }).catch(() => {});
   await store({ op: "objPatch", key: "pepper_settings", patch: settingsPatch });
   if (D.features.autofill || Object.keys(D.details).length) await store({ op: "set", key: "pepper_details", value: D.details });
@@ -224,7 +237,7 @@ async function finish() {
 function err(m) { $("err").textContent = m; }
 function clearErr() { $("err").textContent = ""; }
 const fmtTime = (hhmm) => { const t = A.parseTime(hhmm); if (!t) return hhmm; const d = new Date(); d.setHours(t.h, t.m, 0, 0); return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); };
-const MOODS = { welcome: "wave", you: "", sites: "look", uses: "look", focus: "", float: "", powers: "joy", kit: "", key: "", done: "joy" };
+const MOODS = { welcome: "wave", you: "", sites: "look", uses: "look", focus: "", float: "", powers: "joy", kit: "", done: "joy" };
 
 function show(i) {
   step = Math.max(0, Math.min(STEPS.length - 1, i));

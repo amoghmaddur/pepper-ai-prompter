@@ -1,5 +1,7 @@
 # Live-test protocol — Pepper — The Personal AI Prompter v0.3
 
+> Archived on 2026-12-17. This is a v0.3-era planning draft. Its result cells were never filled in, and it describes features (model keys, profile-based prompts) that Pepper no longer has. It is kept for the project's history only.
+
 **Draft from Boondoggle step C10 (trust T3: Claude drafted it, the product owner decides). It must be approved before H7 runs it. It predicts no results; every result cell is blank until a tester fills it.**
 
 The automated tests in `pepper-tests/` ran against local mock pages built from Pepper's own selectors. They show the logic works, not that the selectors match the live sites. This protocol is how that gets checked, on the real ChatGPT, Claude, Gemini, Perplexity and Copilot.

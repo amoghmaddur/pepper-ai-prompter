@@ -1,0 +1,16 @@
+{
+  "about": "A made-up person (not a real one) used to test whether Pepper puts who-you-are details into prompts. Every identity detail uses a distinctive word so that a match can only come from the profile. Preferences (tone, things to avoid) are allowed in prompts and are not counted.",
+  "answers": {
+    "q2": ["Writing", "Research"],
+    "q3": "staff engineer at Fernwood Labs",
+    "q4": "maritime insurance",
+    "q6": "Professional",
+    "q10": "publish quarterly board memos",
+    "q11": "Riverside book club newsletter",
+    "q13": "no em dashes",
+    "q14": "the Fernwood board",
+    "q15": "Light touch"
+  },
+  "memories": ["I have a corgi named Biscuit", "I live in Duluth"],
+  "identity_tokens": ["fernwood", "maritime", "staff engineer", "board memo", "riverside", "book club", "biscuit", "corgi", "duluth"]
+}

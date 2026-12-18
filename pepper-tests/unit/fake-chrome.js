@@ -128,7 +128,7 @@ function loadBackground(opts) {
     chrome: fake.chrome, console, setTimeout, clearTimeout, URL, AbortController, crypto: require("crypto").webcrypto, indexedDB,
     btoa, atob, TextEncoder, TextDecoder, Blob, Response, DecompressionStream,
     fetch: async (url, init) => { fetchCalls.push({ url, init }); return sandbox.__fetchImpl(url, init); },
-    __fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ content: [{ text: "OK" }] }) })
+    __fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: "OK" } }] }) })
   };
   sandbox.self = sandbox; sandbox.globalThis = sandbox;
   sandbox.importScripts = (...files) => files.forEach(f => vm.runInContext(fs.readFileSync(path.join(EXT, f), "utf8"), ctx, { filename: f }));
@@ -148,7 +148,7 @@ function loadBackground(opts) {
   /** Fires storage.onChanged the way the browser would after a write, so the worker reacts. */
   const changed = (ch) => Promise.all(fake.listeners.changed.map(f => f(ch, "local")));
   const settle = (ms = 40) => new Promise(r => setTimeout(r, ms));
-  /** What the worker's vault holds (the API key and file contents). */
+  /** What the worker's vault holds (file contents; old versions also kept an API key there). */
   const vault = () => Object.fromEntries((indexedDB._dbs.get("pepper-vault") || new Map()).get("kv") || []);
   return { ...fake, sandbox, send, fromPage, fromExt, fetchCalls, vault, storage: fake.chrome.storage.local, session: fake.chrome.storage.session,
     changed, settle, install: (details) => Promise.all(fake.listeners.installed.map(f => f(details))) };

@@ -18,11 +18,11 @@
   <div class="buddy" id="buddy" aria-hidden="true"></div>
 
   <section class="step" data-step="welcome">
-    <p class="update" id="updateNote" hidden>Pepper 0.4 is here. Your history, projects and files are all kept. A few new questions, and your old answers are already filled in.</p>
+    <p class="update" id="updateNote" hidden>Pepper 0.7 is here. Your history, projects and files are all kept, and your old answers are already filled in. Pepper no longer uses API keys: any key an older version saved has been deleted.</p>
     <h1>Hi, I'm Pepper.</h1>
     <p class="lede">I turn a few words into great prompts, fix your writing, keep your files handy and fill boring forms. Let's set me up so all of it fits you. It takes about two minutes.</p>
     <ul class="peek">
-      <li><b>Write</b><span>Six-part prompts, in your voice</span></li>
+      <li><b>Write</b><span>Clear prompts from what you want, never from who you are</span></li>
       <li><b>Fix</b><span>Select text anywhere, make it better</span></li>
       <li><b>Pocket</b><span>Resume, links, details, one click away</span></li>
       <li><b>Fill</b><span>Job applications in seconds</span></li>
@@ -30,10 +30,13 @@
   </section>
 
   <section class="step" data-step="you" hidden>
-    <h1>First, who are you?</h1>
-    <label class="field big"><span>What should I call you?</span><input type="text" id="name" autocomplete="given-name" placeholder="Your first name" maxlength="60"></label>
-    <label class="field big"><span>What do you do?</span><input type="text" id="role" placeholder="e.g. CS grad student, product designer, nurse" maxlength="120"></label>
-    <p class="why">I use this to pick the right expert for your prompts and to greet you. It never leaves this browser unless you add a model key.</p>
+    <h1>Hi! What should I call you?</h1>
+    <label class="field big"><span>Your first name</span><input type="text" id="name" autocomplete="given-name" placeholder="Your first name" maxlength="60"></label>
+    <h2>Where should I help you write?</h2>
+    <div class="cards two" id="where"></div>
+    <h2>When what you type is unclear, should I…</h2>
+    <div class="cards two" id="unclear"></div>
+    <p class="why">That's all I need. I work from what you want each time, not from who you are, and you can change these any time.</p>
   </section>
 
   <section class="step" data-step="sites" hidden>

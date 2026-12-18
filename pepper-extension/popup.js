@@ -1,4 +1,4 @@
-/* Pepper — The Personal AI Prompter · toolbar popup (v0.4).
+/* Pepper — The Personal AI Prompter · toolbar popup (v0.7).
    Opening the popup grants activeTab, so "Open Pepper here" works on any
    ordinary page without asking for access to every site. */
 const C = window.PepperCore, A = window.PepperAssist;

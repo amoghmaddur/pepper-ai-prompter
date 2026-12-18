@@ -1,0 +1,47 @@
+name: Frictional audit
+
+# The course's Frictional audit, run on a clean Linux machine. --run copies the project (without .git)
+# into a fresh container and runs the commands in frictional-run.json, each tied to its README line,
+# with the network off. The job fails if the container's test phase does not pass.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Frictional audit, with the README's test run in a clean container
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the audit reads the commit history
+          path: project
+      - name: Get Frictional at a pinned commit
+        run: |
+          git clone --quiet https://github.com/nikbearbrown/frictional.git frictional
+          git -C frictional checkout --quiet ad1df6f110f1aa4a0853dd769cd9fefd281c1be4
+          git -C frictional log -1 --format='Frictional %H (%ad)' --date=short
+      - name: Audit and clean-container run
+        run: ./frictional/frictional audit project --out report --run
+      - name: The clean-container test phase passed
+        run: |
+          python3 - <<'EOF'
+          import json, sys
+          r = json.load(open("report/run/receipt.json"))
+          phases = r.get("phases", {})
+          print("phases:", phases)
+          for c in r.get("commands", []):
+              print(f"  {c.get('phase')}: {c.get('cmd')} -> exit {c.get('exit_code')} ({c.get('source')})")
+          sys.exit(0 if phases.get("test") == "passed" and phases.get("setup") != "failed" else 1)
+          EOF
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: frictional-report
+          path: report/

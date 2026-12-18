@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.7.0: no keys anywhere, and checks anyone can rerun (2026-12-17)
+
+- **No API keys.** The OpenAI, Anthropic and Gemini key settings are gone. Pepper chooses its AI in this order:
+  - Chrome's on-device AI, when this computer has it;
+  - otherwise, a free AI service that needs no key (text.pollinations.ai);
+  - or no AI at all, if you pick "None".
+
+  Updating deletes any key an older version stored, and no message can store one again.
+- **A privacy check before the free AI.** Pepper doesn't send the free AI text that its check recognises as a password, an API key or token, a private key, an ID number or a card number, in what you typed or in your preferences. It writes the prompt itself and says why. The check knows certain shapes; a password with no digit, or a key with spaces in it, gets through. File text never goes to the free AI; file names do.
+- **Made-up claims about you come out.** Pepper never tells the AI who you are. So if the AI's rewrite says something about you that you never typed ("I'm a graduate student…"), in a sentence shape Pepper knows, Pepper takes it out and shows it as an assumption you can add back or drop. Some shapes get through, such as "my 5 years of experience".
+- **Real words stay as you typed them.** The spelling fixer used to turn real words into others ("print" into "point", "shirt" into "short"). It now leaves alone every word in a standard English dictionary (SCOWL), and still fixes typos like "chiken".
+- **A blank request is refused.** Improving an empty box, or one with only punctuation, used to produce the prompt ".".
+- **A broken free AI isn't asked again on every rewrite.** If the service refuses a request for a reason other than load, Pepper leaves it alone for ten minutes and writes prompts itself. On 2026-12-17 the service refused every keyless request (see `data/recorded/outage-2026-12-18.json`).
+- **The reader makes fewer mistakes.** These fixes come from the errors in the first evaluation run (`reports/` at commit `3f19cd7`), on the main cases only:
+  - a keyword no longer matches inside another word ("photo" in "photosynthesis");
+  - "better", "app" and "class" on their own no longer decide the topic;
+  - art styles, unit conversions, gift requests, book recommendations and meal plans are recognised;
+  - a request that ends in a question ("…what should i do") is read as a question;
+  - Pepper asks for your code only when you want your code fixed, and for the role only when you didn't name it;
+  - Pepper asks for names and stories when you want a speech;
+  - the spelling fixer never changes a word's first letter ("iphone" stays "iphone").
+- **A validation harness.** It adds labelled cases (plus a held-out set), comparisons with v0.5.2 and v0.6.0, a privacy and honesty gate, a plausibility audit, a run log, and a report that `npm run doctor` recomputes. See the README.
+- **Browser tests wait honestly.** A browser-test wait that timed out used to return quietly, so one check passed without testing anything. Every wait now fails when it times out, and that check now tests what it claims.
+
+## 0.6.0: reads first, then writes (2026-12-10)
+
+- **Pepper reads what you typed before it writes.** It works out what it is (a question, a task, a follow-up, a search), what it's about, the details you gave and what's missing, then improves it for where it's going. No fixed template: a quick question stays a question, a real task gets the detail an expert would add.
+- **What you want, not who you are.** Your role, field, goals and memories no longer go into prompts or the writing helper. Setup asks where you want help and whether Pepper should guess or ask when something's unclear, instead of what you do.
+- **Improve in search boxes.** On any site where Pepper is on, the Improve button turns a rough search into a sharper one.
+- **Ask AI explains.** Select text and Ask AI says what it is, gives the background, and suggests what to ask next; each question goes to Write, where Pepper turns it into a prompt for your AI, with the selection attached. Save the explanation to your Pocket, or improve your own writing from there.
+- **Paste into the Pocket.** With the Pocket open, Ctrl+V keeps a link, text, a screenshot or a file.
+
+## 0.5.2: an AI is on out of the box (2026-11-24)
+
+From commit `dcbb7e2`: an AI is on out of the box, rewrites are smart again, and Pepper says what it understood you meant.
+
+## 0.5.1: answers at once (2026-11-23)
+
+From commit `2d291ec`: Pepper shows its own version at once while the AI polishes it in the background.
+
+## 0.5.0: an AI improves every prompt (2026-11-23)
+
+From commit `88870a9`: an AI improves every prompt, in place, in one click.
+
 ## 0.4.0 — the floating companion (2026-11-22)
 
 Pepper grows from a prompt writer on five AI sites into a small companion that floats wherever you want it.

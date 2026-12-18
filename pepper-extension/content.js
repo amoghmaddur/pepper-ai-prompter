@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Pepper — The Personal AI Prompter · the floating companion (v0.4)
+   Pepper — The Personal AI Prompter · the floating companion (v0.7)
    On the five AI sites: writes prompts, inserts them (never sends), and with
    consent records sends, replies and ratings. On any other page (when the
    user keeps Pepper floating, or summons it): fixes and improves text, keeps
@@ -29,13 +29,14 @@
   async function loadState() {
     const s = await chrome.storage.local.get(Object.keys(KEYMAP));
     for (const [k, v] of Object.entries(KEYMAP)) if (s[k] !== undefined) S[v] = s[k];
-    S.settings = redactKey(S.settings);
+    S.settings = settingsOnly(S.settings);
   }
   // The key itself is in the worker's vault, out of reach of web pages; here Pepper only knows whether one is set.
-  const redactKey = (st) => { const c = { ...(st || {}) }; delete c.apiKey; return c; };
+  // Pepper keeps no API key; this only drops a field a very old version may have left behind.
+  const settingsOnly = (st) => { const c = { ...(st || {}) }; for (const k of ["apiKey", "hasKey", "keyHint"]) delete c[k]; return c; };
   const store = (op) => chrome.runtime.sendMessage({ type: "STORE", op }).catch(e => ({ ok: false, error: String(e) }));
   const send = (msg) => chrome.runtime.sendMessage(msg).catch(e => ({ ok: false, error: String(e && e.message || e) }));
-  // Which AI writes prompts: "key" (the user's provider), "builtin" (Chrome's on-device AI) or "none".
+  // Which AI writes prompts: "builtin" (Chrome's on-device AI), "free" (the free AI) or "none". No API keys.
   let aiState = null;
   const aiOn = () => !aiState || aiState.engine !== "none";
   async function refreshAI() { const r = await send({ type: "AI_STATUS" }); aiState = r && r.ok ? r : null; renderSetup(); }
@@ -200,6 +201,19 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
 .check input{accent-color:var(--pepper)}
 .busy .primary{position:relative;color:transparent}
 .busy .primary::after{content:"Working out what you meant…";position:absolute;color:var(--pepper-ink);font-weight:600}
+.asksel{margin:0 0 10px;padding:6px 10px;border-left:3px solid var(--line);color:var(--muted);font-style:italic;font-size:12.5px;line-height:1.45;max-height:92px;overflow:auto;white-space:pre-wrap}
+.askwhat{margin:0 0 8px;font-size:13.5px;line-height:1.5}
+.askwhat b{color:var(--pepper)}
+.askwhat.loading{color:var(--muted);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+.askbg ul{margin:4px 0 10px;padding-left:18px;font-size:13px;line-height:1.5}
+.askbg li{margin:3px 0}
+.nexts{display:flex;flex-direction:column;gap:6px;margin:4px 0 10px}
+.next{text-align:left;border:1px solid var(--line);border-radius:12px;padding:8px 11px;background:var(--surface);font:600 13px/1.4 var(--sans);color:var(--ink);cursor:pointer}
+.next:hover{border-color:var(--pepper)}
+.next span{display:block;margin-top:2px;font-weight:500;font-size:11.5px;color:var(--pepper)}
+.askown{margin-bottom:10px}
+.askown input{flex:1;min-width:0}
 .understood{margin:4px 0 10px;padding:8px 11px;border-radius:12px;background:var(--sunk);border-left:3px solid var(--pepper);font-size:13px;line-height:1.45}
 .understood b{color:var(--pepper)}
 .whybox{margin-top:8px;font-size:12.5px;color:var(--muted)}
@@ -207,7 +221,6 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
 .whybox ul{margin:6px 0 0;padding-left:18px}
 .whybox li{margin:2px 0}
 .engine.polish{animation:pulse 1.2s ease-in-out infinite}
-@keyframes pulse{50%{opacity:.45}}
 .prompt.fresh{animation:fresh .9s ease-out}
 @keyframes fresh{from{box-shadow:0 0 0 3px var(--pepper)}to{box-shadow:0 0 0 0 transparent}}
 /* The Improve chip sits on the AI site's chat box: one click rewrites what you typed, in place. */
@@ -437,6 +450,24 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
         </div>
       </div>
 
+      <div data-view="ask" hidden>
+        <p class="note" id="askEmpty">Select some text on the page, then click <b>Ask AI</b> and I'll explain it.</p>
+        <div id="askBody" hidden>
+          <blockquote class="asksel" id="askSel"></blockquote>
+          <p class="askwhat" id="askWhat"></p>
+          <div class="askbg" id="askBg"></div>
+          <div class="cap" id="askNextCap">Ask next</div>
+          <div class="nexts" id="askNext"></div>
+          <div class="ptools askown"><input type="text" id="askOwn" placeholder="Or ask your own question about it" aria-label="Your question about the selection"><button class="primary sm" id="askOwnGo">Ask</button></div>
+          <div class="row2">
+            <button class="secondary sm" id="askSimpler">Explain more simply</button>
+            <button class="secondary sm" id="askSave">Save to Pocket</button>
+            <button class="secondary sm" id="askFix" hidden>Improve my writing</button>
+          </div>
+          <p class="engine" id="askNote"></p>
+        </div>
+      </div>
+
       <div data-view="fix" hidden>
         <div class="srcline"><span id="fixSrc">Your text</span><button class="link" id="fixGrab">Use my selection</button></div>
         <textarea id="fixIn" rows="5" placeholder="Select text on the page, or paste it here"></textarea>
@@ -456,11 +487,11 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
       </div>
 
       <div data-view="pocket" hidden>
-        <div class="ptools"><input type="search" id="pq" placeholder="Search your Pocket" aria-label="Search your Pocket"></div>
+        <div class="ptools"><input type="search" id="pq" placeholder="Search, or paste to keep something" aria-label="Search your Pocket, or paste to keep something"></div>
         <div class="filters" id="pFilters">${[["all", "All"], ["file", "Files"], ["link", "Links"], ["snippet", "Templates"], ["details", "My details"]].map(([k, l]) =>
           `<button data-f="${k}" aria-pressed="${k === "all"}">${l}</button>`).join("")}</div>
         <div id="pBody"></div>
-        <div class="pdrop" id="pDrop">Drop files here to keep them, or <button class="link" id="pPick">choose files</button><input type="file" id="pFile" multiple hidden></div>
+        <div class="pdrop" id="pDrop">Drop files here, paste anything with Ctrl+V, or <button class="link" id="pPick">choose files</button><input type="file" id="pFile" multiple hidden></div>
         <div class="quick">
           <button class="secondary sm" id="pSavePage">${"Save this page"}</button>
           <button class="secondary sm" id="pSaveSel">Save selection</button>
@@ -511,6 +542,7 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
   function shieldKeys(e) {
     if (!e.composedPath().includes(hostEl)) return;
     if (e.type === "keydown") panelKey(e);
+    if (e.type === "paste" && e.isTrusted && pocketPaste(e)) e.preventDefault();
     e.stopImmediatePropagation();
   }
   ["keydown", "keyup", "keypress", "paste", "copy", "cut"].forEach(t => window.addEventListener(t, shieldKeys, true));
@@ -520,6 +552,7 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
     if (e.key === "Escape") { if (panel.classList.contains("show")) { e.preventDefault(); closePanel(); orb.focus(); } return; }
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && active === $("raw")) { e.preventDefault(); runExpand(); }
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && active === $("fixIn")) { e.preventDefault(); runFix(fixKind || "fix"); }
+    if (e.key === "Enter" && !e.isComposing && active === $("askOwn")) { e.preventDefault(); $("askOwnGo").click(); }
   }
 
   /* ---------------- Pepper's mood ---------------- */
@@ -673,7 +706,7 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
   $("back").onclick = () => showCompose();
   $("gateGo").onclick = () => { send({ type: "OPEN_PAGE", page: "onboarding.html" }); closePanel(); };
 
-  const tabAllowed = (t) => t === "prompt" || (t === "fix" && feature("writing")) || (t === "pocket" && feature("pocket")) || (t === "fill" && feature("autofill"));
+  const tabAllowed = (t) => t === "prompt" || t === "ask" || (t === "fix" && feature("writing")) || (t === "pocket" && feature("pocket")) || (t === "fill" && feature("autofill"));
   function renderTabs() {
     root.querySelectorAll(".tab").forEach(b => { b.hidden = !tabAllowed(b.dataset.tab); b.setAttribute("aria-selected", String(b.dataset.tab === tab)); });
   }
@@ -693,6 +726,7 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
       else if (!raw.value.trim() && typed) raw.value = typed;
     }
     if (t === "fix") renderFix(o);
+    if (t === "ask") { if (o && o.text && (!ask || ask.text !== String(o.text).trim())) startAsk(o.text, { around: o.around }); else renderAsk(); }
     if (t === "pocket") renderPocket();
     if (t === "fill") scanForm();
     $("body").scrollTop = 0;
@@ -833,7 +867,7 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
     ]).catch(e => ({ ok: false, error: String(e.message || e) }));
   }
   const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
-  const noAI = (r) => !r || r.error === "NO_KEY" || r.error === "NO_AI";
+  const noAI = (r) => !r || r.error === "NO_AI";
 
   /** The end of the chat on screen, so a follow-up like "make it shorter" can be understood. */
   function recentConversation() {
@@ -850,31 +884,52 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
     text = text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
     return text.length < 160 ? "" : text.slice(-2400);
   }
-  const PROVIDER_NAME = { gemini: "Gemini", anthropic: "Claude", openai: "OpenAI", chrome: "Chrome's AI", auto: "The free AI", free: "The free AI" };
+  const PROVIDER_NAME = { chrome: "Chrome's AI", auto: "The free AI", free: "The free AI" };
   const aiName = (via) => PROVIDER_NAME[via || S.settings.provider] || "Your AI";
   // Starting the AI early on a hover is only worth it when answers aren't rationed (the free AI gives one every 45 s).
-  const canPrefetch = () => ["gemini", "anthropic", "openai", "chrome"].includes(S.settings.provider) || !!(aiState && aiState.engine === "builtin");
-  /** Why the AI didn't answer, in a few words. */
-  const whyNot = (r) => r && r.busy ? "is busy right now" : r && /quota|rate|limit/i.test(r.error || "") ? "hit its usage limit" : "didn't answer";
+  const canPrefetch = () => !!(aiState && aiState.engine === "builtin");
+  /** Why the AI didn't answer, in a few words. SECRET: the privacy gate kept the text away from the free AI. */
+  const whyNot = (r) => r && r.error === "SECRET" ? `wasn't sent your text, because it looked like it had ${r.secret || "a password or key"} in it` : r && r.down ? "isn't working right now" : r && r.busy ? "is busy right now" : r && /quota|rate|limit/i.test(r.error || "") ? "hit its usage limit" : "didn't answer";
   /**
    * The AI works out what the user meant and writes the prompt, with Pepper's own draft as a hint.
    * If no AI answers, Pepper's draft is the prompt. Jobs are shared, so a hover can start the AI early.
    */
   const jobs = new Map();
-  function startRewrite(raw, ctx, lens) {
-    const key = [lens, S.activeProjectId || "", ctx.files.length, raw].join("\u0001");
+  function startRewrite(raw, ctx, lens, target) {
+    target = target === "search" ? "search" : "chat";
+    const key = [target, lens, S.activeProjectId || "", ctx.files.length, raw].join("\u0001");
     const old = jobs.get(key);
     if (old && Date.now() - old.at < 120000) return old;
-    const conversation = recentConversation();
-    const opts = { site: SITE ? SITE.name : ((A.AI_SITES.find(x => x.id === $("sendTo").value) || fav()).name), inChat: !!conversation, conversation };
-    const local = C.improveLocally(raw, ctx, { lens, inChat: !!conversation });
+    const conversation = target === "chat" ? recentConversation() : "";
+    const unclear = S.settings.unclear === "ask" ? "ask" : "guess";
+    const site = target === "search" ? HOST.replace(/^www\./, "") : SITE ? SITE.name : ((A.AI_SITES.find(x => x.id === $("sendTo").value) || fav()).name);
+    const opts = { target, site, unclear, inChat: !!conversation, conversation, page: target === "search" ? { title: document.title, url: location.origin } : null };
+    const local = C.improveLocally(raw, ctx, { lens, inChat: !!conversation, target, unclear });
     const draft = { engine: "local", prompt: local.prompt, understood: local.understood, why: local.why, assumptions: [], status: "ok" };
     const job = { key, at: Date.now(), local: draft };
-    job.final = llm(C.buildSystemPrompt(ctx, lens, opts), C.buildUserMessage(raw, ctx, { ...opts, draft: local.prompt }), 2000, 35000).then(r => {
-      if (r && r.ok && r.text) { const p = C.parseReply(r.text); if (p.prompt) return { engine: "llm", model: r.model, via: r.via, ...p }; }
+    job.final = llm(C.buildSystemPrompt(ctx, lens, opts), C.buildUserMessage(raw, ctx, { ...opts, reading: local.reading }), 2000, 35000).then(r => {
+      let unusable = "";
+      if (r && r.ok && r.text) {
+        const p = C.parseReply(r.text);
+        // A reply that broke the layout is never written into a box: Pepper's own version goes in instead.
+        if (p.prompt && p.status !== "malformed") {
+          if (target !== "search") {
+            // Pepper never tells the AI who you are, so a claim about you that you never typed was made up.
+            // It comes out of the prompt and waits with the assumptions, for you to add back or drop.
+            const d = C.dropInvented(p.prompt, raw);
+            if (!d.claims.length) return { engine: "llm", model: r.model, via: r.via, ...p };
+            if (d.prompt) return { engine: "llm", model: r.model, via: r.via, ...p, prompt: d.prompt, invented: d.claims, assumptions: [...new Set([...d.claims, ...p.assumptions])] };
+            unusable = "made up things about you that you never said";
+          }
+          // A search is one clean line.
+          const line = (p.prompt.split(/\r?\n/).map(x => x.trim()).find(Boolean) || "").replace(/\s+/g, " ");
+          if (line && line.length <= 200 && !/===/.test(line)) return { engine: "llm", model: r.model, via: r.via, ...p, prompt: line, assumptions: [] };
+        }
+        unusable = unusable || "sent back something I couldn't use";
+      }
       jobs.delete(key); // only good answers are kept for reuse
       if (noAI(r) && aiState) aiState.engine = "none";
-      return { ...draft, noAI: noAI(r), failed: noAI(r) ? "" : whyNot(r), failedVia: r && r.via, error: noAI(r) ? null : ((r && r.error) || "No reply") };
+      return { ...draft, noAI: !unusable && noAI(r), failed: unusable || (noAI(r) ? "" : whyNot(r)), failedVia: r && r.via, error: unusable ? "UNUSABLE" : noAI(r) ? null : ((r && r.error) || "No reply") };
     });
     jobs.set(key, job);
     for (const [k, j] of jobs) if (Date.now() - j.at > 120000) jobs.delete(k);
@@ -884,7 +939,7 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
   const rewrite = (raw, ctx, lens) => startRewrite(raw, ctx, lens).final;
   async function runExpand() {
     const raw = $("raw").value.trim();
-    if (raw.length < 2) { $("raw").focus(); return; }
+    if (raw.length < 2 || !/[\p{L}\p{N}]/u.test(raw)) { $("raw").focus(); return; }
     const ctx = ctxWithPage();
     const lens = currentLens;
     setBusy(true); mood("think");
@@ -895,7 +950,7 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
   }
   $("go").onclick = runExpand;
   // Pointing at the button starts the AI early; the click picks up the same call.
-  $("go").addEventListener("mouseenter", () => { const raw = $("raw").value.trim(); if (raw.length >= 2 && canPrefetch()) startRewrite(raw, ctxWithPage(), currentLens); });
+  $("go").addEventListener("mouseenter", () => { const raw = $("raw").value.trim(); if (raw.length >= 2 && /[\p{L}\p{N}]/u.test(raw) && canPrefetch()) startRewrite(raw, ctxWithPage(), currentLens); });
 
   function setBusy(b) {
     $("compose").classList.toggle("busy", b);
@@ -943,7 +998,7 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
     $("whyBox").hidden = !(o.why && o.why.length);
     $("whyList").innerHTML = (o.why || []).map(x => `<li>${esc(x)}</li>`).join("");
     $("engine").innerHTML =
-      o.engine === "llm" ? `Written by ${esc(o.model || "your AI")}.` :
+      o.engine === "llm" ? `Written by ${esc(o.model || "your AI")}.` + (o.invented && o.invented.length ? ` It said ${o.invented.length === 1 ? "something" : "things"} about you that you never typed, so I took ${o.invented.length === 1 ? "it" : "them"} out: see below.` : "") :
       o.engine === "saved" ? "From your saved prompts." :
       o.error ? `Written by Pepper on this device: ${esc(aiName(o.failedVia))} ${esc(o.failed || "didn't answer")}.` :
       `Written by Pepper on this device. <button class="link" id="connectAI">Turn on an AI</button> for sharper rewrites.`;
@@ -1008,7 +1063,7 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
     if (!out) return;
     if (out.editing) { out.prompt = $("editor").value; out.editing = false; }
     if (out.engine === "local" && out.raw && (kind === "shorten" || kind === "expand")) {
-      showResult({ ...out, prompt: C.offlinePrompt(out.raw, out.ctx, { lens: kind, inChat: false }), lens: kind });
+      showResult({ ...out, prompt: C.offlinePrompt(out.raw, out.ctx, { lens: kind, inChat: false, unclear: S.settings.unclear }), lens: kind });
       return;
     }
     setBusy(true);
@@ -1111,6 +1166,85 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
     if (!out) return;
     try { await navigator.clipboard.writeText(insertText()); toast("Copied."); }
     catch (e) { toast("Your browser blocked copying. Use Edit, then select the text."); }
+  };
+
+  /* ================= ASK AI: what a selection means, the background to it, and what to ask next ================= */
+  // Selected text gets explained first. Every "ask next" question then goes to Write, where Pepper turns it
+  // (with the selection attached) into a prompt for the user's AI: understand first, then ask well.
+  let ask = null; // { text, page, around, editable, level, run, loading, understood, background, next, engine, model, failed, noAI }
+  let askRun = 0;
+  /** The paragraph around the selection, so a word or a line can be explained in its context. */
+  function aroundSelection() {
+    const sel = getSelection();
+    if (!sel || !sel.rangeCount) return "";
+    let n = sel.getRangeAt(0).commonAncestorContainer;
+    if (n && n.nodeType !== 1) n = n.parentElement;
+    if (!n || hostEl.contains(n)) return "";
+    const block = n.closest("p, li, td, dd, blockquote, pre, h1, h2, h3, article, section") || n;
+    return (block.innerText || "").replace(/\s+/g, " ").trim().slice(0, 1500);
+  }
+  function startAsk(text, opts) {
+    const o = opts || {};
+    const t = String(text || "").trim();
+    if (!t) { ask = null; renderAsk(); return; }
+    const run = ++askRun;
+    ask = { text: t, page: { title: document.title, url: location.origin + location.pathname }, around: o.around != null ? o.around : aroundSelection(),
+      editable: !!(source.target && source.target.el && source.text === t), level: o.level || "", run, loading: true };
+    renderAsk();
+    mood("think");
+    const ctx = ctxNow();
+    llm(C.buildAskSystem(ctx, { level: ask.level }), C.buildAskUser(t, { page: SITE ? null : ask.page, around: ask.around }), 1500, 35000).then(r => {
+      if (!ask || ask.run !== run) return;
+      mood(null);
+      const p = r && r.ok && r.text ? C.parseAsk(r.text) : null;
+      if (p && p.understood) Object.assign(ask, { loading: false, engine: "llm", model: r.model, understood: p.understood, background: p.background, next: p.next.length ? p.next : C.askLocally(t, ask).next });
+      else Object.assign(ask, { loading: false, engine: "local", ...C.askLocally(t, ask), noAI: noAI(r), failed: noAI(r) ? "" : whyNot(r), failedVia: r && r.via });
+      renderAsk();
+    });
+  }
+  const clip = (s, n) => { s = String(s || ""); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+  function renderAsk() {
+    const a = ask;
+    $("askEmpty").hidden = !!a; $("askBody").hidden = !a;
+    if (!a) return;
+    $("askSel").textContent = clip(a.text, 320);
+    $("askWhat").classList.toggle("loading", !!a.loading);
+    if (a.loading) {
+      $("askWhat").textContent = a.level === "simple" ? "Putting it more simply…" : "Reading it and working out the background…";
+      $("askBg").innerHTML = ""; $("askNext").innerHTML = ""; $("askNextCap").hidden = true; $("askNote").textContent = "";
+      ["askSimpler", "askFix", "askSave"].forEach(id => $(id).hidden = true);
+      return;
+    }
+    $("askWhat").innerHTML = `<b>What it is:</b> ${esc(a.understood)}`;
+    $("askBg").innerHTML = a.background && a.background.length
+      ? `<div class="cap">Background</div><ul>${a.background.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`
+      : a.engine === "local" ? `<p class="note">${a.failed ? `${esc(aiName(a.failedVia))} ${esc(a.failed)}, so I can't give the background right now.` : "Turn on an AI and I'll explain the background here."} Pick a question and I'll write it up for ${esc(SITE ? SITE.name : fav().name)}.</p>` : "";
+    $("askNextCap").hidden = !(a.next && a.next.length);
+    const where = SITE ? "I'll write the prompt" : `I'll write it for ${fav().name}`;
+    $("askNext").innerHTML = (a.next || []).map((q, i) => `<button class="next" data-i="${i}">${esc(q)}<span>${esc(where)} →</span></button>`).join("");
+    $("askNext").querySelectorAll(".next").forEach(b => b.onclick = () => askToWrite(a.next[+b.dataset.i]));
+    $("askFix").hidden = !a.editable;
+    $("askSave").hidden = false;
+    $("askSimpler").hidden = a.level === "simple" || a.engine === "local";
+    $("askNote").textContent = a.engine === "llm" ? `Explained by ${a.model || "your AI"}.` : "";
+  }
+  /** From understanding to asking: the question, with the selection attached, becomes a prompt in Write. */
+  function askToWrite(q) {
+    if (!ask || !String(q || "").trim()) return;
+    const sel = ask.text.length > 1500 ? ask.text.slice(0, 1500) + "…" : ask.text;
+    const from = SITE ? "" : `\n(from “${clip(document.title, 90)}”, ${location.origin + location.pathname})`;
+    showTab("prompt", { text: `${q.trim()}\n\n“${sel}”${from}` });
+    runExpand();
+  }
+  $("askOwnGo").onclick = () => { const q = $("askOwn").value.trim(); if (q) { $("askOwn").value = ""; askToWrite(q); } else $("askOwn").focus(); };
+  $("askSimpler").onclick = () => { if (ask) startAsk(ask.text, { level: "simple", around: ask.around }); };
+  $("askFix").onclick = () => showTab("fix");
+  $("askSave").onclick = async () => {
+    if (!ask) return;
+    if (!feature("pocket")) { toast("Turn on the Pocket in settings to keep this."); return; }
+    const notes = [ask.text, "", ask.understood ? "What it is: " + ask.understood : "", ...(ask.background || []).map(x => "- " + x), SITE ? "" : `From: ${document.title} (${location.origin + location.pathname})`].filter((x, i) => i < 2 || x).join("\n");
+    const r = await store({ op: "listAdd", key: "pepper_pocket", item: { kind: "snippet", text: notes.trim(), title: "About: " + clip(ask.text.replace(/\s+/g, " "), 60) } });
+    toast(r && r.ok ? "Saved to your Pocket, with the background." : (r && r.error) || "Couldn't save it."); if (r && r.ok) mood("happy", 1200);
   };
 
   /* ================= FIX (writing helper) ================= */
@@ -1225,6 +1359,25 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
     toast(r && r.ok ? "Saved your selection to your Pocket." : (r && r.error) || "Couldn't save it."); if (r && r.ok) mood("happy", 1200);
   };
 
+  /**
+   * With the Pocket open, Ctrl+V keeps what's on the clipboard: files and screenshots as files, a link as a
+   * link, text as a snippet. A few words pasted into the search box still just search.
+   */
+  function pocketPaste(e) {
+    if (tab !== "pocket" || !panel.classList.contains("show") || !feature("pocket") || !e.clipboardData) return false;
+    const active = root.activeElement, inSearch = active === $("pq");
+    if (active && !inSearch && /^(INPUT|TEXTAREA)$/.test(active.tagName)) return false; // typing somewhere else in the panel
+    const dt = e.clipboardData;
+    const text = (dt.getData("text/plain") || "").trim();
+    const officeCopy = text && [...(dt.types || [])].some(t => /text\/(html|rtf)/.test(t)) && [...dt.files].every(f => /^image\//.test(f.type));
+    if (dt.files && dt.files.length && !officeCopy) { addFiles(dt.files); return true; }
+    if (!text || (inSearch && $("pq").value.trim())) return false;
+    const url = /^https?:\/\/\S+$/i.test(text);
+    if (inSearch && !url && text.length < 60 && !/\n/.test(text)) return false; // a few words: that's a search
+    store({ op: "listAdd", key: "pepper_pocket", item: url ? { kind: "link", url: text, title: text.replace(/^https?:\/\/(www\.)?/, "").slice(0, 80) } : { kind: "snippet", text, title: text.replace(/\s+/g, " ").slice(0, 60) } })
+      .then(r => { toast(r && r.ok ? (url ? "Kept that link in your Pocket." : "Kept that text in your Pocket.") : (r && r.error) || "Couldn't keep it."); if (r && r.ok) mood("happy", 1200); });
+    return true;
+  }
   async function addFiles(list) {
     let n = 0;
     for (const f of [...list]) {
@@ -1649,7 +1802,7 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
   document.addEventListener("select", maybePill, true);
   window.addEventListener("scroll", hidePill, { passive: true, capture: true });
   $("pillFix").onclick = () => { hidePill(); openPanel({ tab: "fix" }); };
-  $("pillAsk").onclick = () => { hidePill(); const t = selectionInfo().text; openPanel({ tab: "prompt", text: t ? `Explain this and suggest what I should do next:\n\n${t}` : "" }); };
+  $("pillAsk").onclick = () => { const sel = selectionInfo(); const around = aroundSelection(); hidePill(); if (sel.text) source = sel; openPanel({ tab: "ask", text: sel.text, around }); };
   $("pillSave").onclick = async () => {
     hidePill();
     const t = selectionInfo().text;
@@ -1660,16 +1813,51 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
   };
   pill.addEventListener("mousedown", (e) => e.preventDefault()); // keep the page selection while clicking
 
-  /* ---------------- typing hint on AI sites ---------------- */
+  /* ---------------- where Improve works: the AI site's chat box, or a website's search box ---------------- */
+  // A search box on an ordinary page: Pepper offers a sharper search, never a prompt.
+  const SEARCH_HINT = /(^|[^a-z])(search|query|q|keywords?|find|lookup)([^a-z]|$)/i;
+  function isSearchField(el) {
+    if (!el || !el.tagName || hostEl.contains(el)) return false;
+    const tag = el.tagName;
+    if (tag !== "INPUT" && tag !== "TEXTAREA") return false;
+    if (tag === "INPUT" && !/^(search|text|)$/i.test(el.getAttribute("type") || "")) return false;
+    if (el.readOnly || el.disabled) return false;
+    if ((el.getAttribute("type") || "").toLowerCase() === "search" || el.getAttribute("role") === "searchbox") return true;
+    if (el.closest('form[role="search"], [role="search"]')) return true;
+    const hint = [el.name, el.id, el.getAttribute("aria-label"), el.getAttribute("placeholder"), el.getAttribute("title")].join(" ");
+    return SEARCH_HINT.test(hint) && (tag === "INPUT" || el.getAttribute("role") === "combobox" || (+el.getAttribute("rows") || 1) <= 2);
+  }
+  let searchEl = null, searchBlur = null;
+  const searchBound = new WeakSet();
+  document.addEventListener("focusin", (e) => {
+    if (SITE || !isSearchField(e.target)) return;
+    clearTimeout(searchBlur);
+    searchEl = e.target;
+    if (!searchBound.has(searchEl)) { searchEl.addEventListener("input", onType, true); searchBound.add(searchEl); }
+    updateChip();
+  }, true);
+  document.addEventListener("focusout", (e) => {
+    if (SITE || e.target !== searchEl) return;
+    searchBlur = setTimeout(() => { if (chipMode === "idle") updateChip(); }, 250);
+  }, true);
+  const textOf = (el) => !el ? "" : (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) ? el.value : (el.innerText || "");
+  /** The box Improve works on right now, and what kind of box it is. */
+  function chipBox() {
+    if (SITE) return inputEl && inputEl.isConnected && visible(inputEl) ? { el: inputEl, target: "chat" } : null;
+    if (searchEl && searchEl.isConnected && (document.activeElement === searchEl || chipMode !== "idle")) return { el: searchEl, target: "search" };
+    return null;
+  }
+  const boxAllowed = (b) => b && (b.target === "chat" ? S.settings.improveButton !== false : S.settings.searchButton !== false && floatsHere());
+
   function onType() {
-    const n = getInputText().trim().length;
-    orb.classList.toggle("typed", n >= (S.settings.minChars || 6) && !panel.classList.contains("show"));
+    if (SITE) orb.classList.toggle("typed", getInputText().trim().length >= (S.settings.minChars || 6) && !panel.classList.contains("show"));
     if (writingBox) return;
-    if ((chipMode === "done" || chipMode === "polish") && C.collapse(getInputText()) !== C.collapse(improvedText)) { improveRun++; undoState = null; chipState("idle"); }
+    const b = chipBox();
+    if ((chipMode === "done" || chipMode === "polish") && C.collapse(textOf(b && b.el)) !== C.collapse(improvedText)) { improveRun++; undoState = null; chipState("idle"); }
     else updateChip();
   }
 
-  /* ---------------- Improve in place: type, click once (or Alt+Enter), send ---------------- */
+  /* ---------------- Improve in place: type, click once (or Alt+Enter in a chat), and it's rewritten in the box ---------------- */
   const imp = $("imp");
   let chipMode = "idle", chipTimer = null, improvedText = "", undoState = null, improving = false, chipRaf = 0;
   function chipState(m) {
@@ -1680,16 +1868,19 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
   function updateChip() {
     cancelAnimationFrame(chipRaf);
     chipRaf = requestAnimationFrame(() => {
-      const el = SITE && inputEl && inputEl.isConnected && visible(inputEl) ? inputEl : null;
-      const text = el ? getInputText().trim() : "";
-      const want = !!el && ready() && S.settings.enabled !== false && S.settings.improveButton !== false && !wrap.hidden && !document.fullscreenElement
+      const b = chipBox();
+      const el = b && b.el;
+      const text = el ? textOf(el).trim() : "";
+      const min = b && b.target === "search" ? 3 : (S.settings.minChars || 6);
+      const want = !!el && boxAllowed(b) && ready() && S.settings.enabled !== false && !wrap.hidden && !document.fullscreenElement
         && !panel.classList.contains("show")
-        && (chipMode !== "idle" || (text.length >= (S.settings.minChars || 6) && C.collapse(text) !== C.collapse(improvedText)));
+        && (chipMode !== "idle" || (text.length >= min && C.collapse(text) !== C.collapse(improvedText)));
       if (!want) { imp.classList.remove("show"); return; }
       imp.dataset.mode = chipMode;
+      imp.dataset.target = b.target;
       $("impText").textContent = chipMode === "busy" ? "Thinking…" : chipMode === "done" || chipMode === "polish" ? "Undo" : "Improve";
-      imp.title = chipMode === "done" ? "Put back what you wrote" : chipMode === "polish" ? `${aiName()} is polishing Pepper's draft. Click to put back what you wrote.`
-        : chipMode === "busy" ? "Pepper is rewriting your prompt" : "Improve this prompt (Alt+Enter)";
+      imp.title = chipMode === "done" ? "Put back what you wrote" : chipMode === "busy" ? "Pepper is working out what you meant"
+        : b.target === "search" ? "Make this a sharper search" : "Improve this prompt (Alt+Enter)";
       imp.classList.add("show");
       const r = el.getBoundingClientRect(), host = hostEl.getBoundingClientRect();
       const w = imp.offsetWidth || 100, h = imp.offsetHeight || 30;
@@ -1700,73 +1891,82 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
       imp.style.top = (top - host.top) + "px";
     });
   }
-  imp.addEventListener("mousedown", (e) => e.preventDefault()); // keep the cursor in the chat box
+  imp.addEventListener("mousedown", (e) => e.preventDefault()); // keep the cursor in the box
   imp.onclick = () => { if (chipMode === "done" || chipMode === "polish") undoImprove(); else if (chipMode === "idle") improveInPlace(); };
   imp.addEventListener("mouseenter", prefetch); // the AI starts while the pointer is on its way to the click
   addEventListener("resize", updateChip);
   addEventListener("scroll", () => { if (imp.classList.contains("show")) updateChip(); }, { passive: true, capture: true });
 
-  /** Rewrites what's in the chat box and puts it back in the box. The user still presses send. */
   let improveRun = 0, writingBox = false;
-  /** Puts a rewrite in the chat box and remembers how to undo it. */
-  async function putInBox(res, raw, ctx, lens, job) {
-    showResult({ ...res, raw, lens, lensSource, ctx, overrides: {}, job }); // the panel shows it, with anything to confirm
-    const text = C.composeInsert(out.prompt, ctx.files, true);
+  /** Puts a rewrite in the box and remembers how to undo it. A chat's version also shows in the panel. */
+  async function putInBox(res, raw, ctx, lens, job, box) {
+    let text = res.prompt, ok;
+    if (!String(text || "").trim()) { chipState("idle"); toast("I couldn't make that any better. Try a few more words."); return false; }
     writingBox = true;
-    const r = await insertIntoSite(text);
+    if (box.target === "chat") {
+      showResult({ ...res, raw, lens, lensSource, ctx, overrides: {}, job }); // the panel shows it, with anything to confirm
+      text = C.composeInsert(out.prompt, ctx.files, true);
+      const w = await insertIntoSite(text);
+      ok = w.ok;
+      if (!ok) { writingBox = false; chipState("idle"); toast(w.method === "clipboard" ? "I couldn't write into the box, so the better prompt is copied. Paste it in." : "I couldn't reach the box. Open Pepper to copy the prompt."); return false; }
+      lastInsert = { insertedAt: Date.now(), insertedText: text, raw, lens, lensSource, projectId: S.activeProjectId, projectType: ctx.projectType, engine: res.engine };
+    } else {
+      ok = await writeInto(box.el, text);
+      if (!ok) { await writeInto(box.el, raw); writingBox = false; chipState("idle"); toast("This search box didn't take it, so I left your words. Try: " + text); return false; }
+    }
     writingBox = false;
-    if (!r.ok) { chipState("idle"); toast(r.method === "clipboard" ? "I couldn't write into the box, so the better prompt is copied. Paste it in." : "I couldn't reach the box. Open Pepper to copy the prompt."); return false; }
-    lastInsert = { insertedAt: Date.now(), insertedText: text, raw, lens, lensSource, projectId: S.activeProjectId, projectType: ctx.projectType, engine: res.engine };
-    improvedText = getInputText();
-    undoState = { before: raw };
+    improvedText = textOf(box.el);
+    undoState = { before: raw, box };
     return true;
   }
-  function afterImprove(res) {
-    const n = out ? out.assumptions.length : 0;
-    const more = n ? ` I wasn't sure about ${n} detail${n === 1 ? "" : "s"}: click me to add ${n === 1 ? "it" : "them"}.` : " Click me to see why.";
+  function afterImprove(res, box) {
+    const n = box.target === "chat" && out ? out.assumptions.length : 0;
+    const more = box.target === "search" ? "" : n ? ` I wasn't sure about ${n} detail${n === 1 ? "" : "s"}: click me to add ${n === 1 ? "it" : "them"}.` : " Click me to see why.";
     if (res.engine === "local" && res.failed) toast(`${aiName(res.failedVia)} ${res.failed}, so I wrote it myself.${more}`);
     else if (res.understood) toast(`Got it. ${res.understood}${more}`);
     else if (n) toast(`Improved.${more}`);
   }
-  /** Rewrites what's in the chat box and puts it back in the box. The user still presses send. */
+  /** Rewrites what's in the box and puts it back. The user still presses send (or Enter, for a search). */
   async function improveInPlace() {
-    if (improving || !SITE || !ready() || S.settings.enabled === false) return;
-    const raw = getInputText().trim();
-    if (raw.length < 2) { toast("Type what you want first, then I'll improve it."); return; }
+    const box = chipBox();
+    if (improving || !box || !ready() || S.settings.enabled === false) return;
+    const raw = textOf(box.el).trim();
+    if (raw.length < 2 || !/[\p{L}\p{N}]/u.test(raw)) { toast("Type what you want first, then I'll improve it."); return; }
     const run = ++improveRun;
     improving = true; chipState("busy"); mood("think");
     pickLearnedLens();
     const ctx = ctxNow(), lens = currentLens;
-    const job = startRewrite(raw, ctx, lens);
+    const job = startRewrite(raw, ctx, lens, box.target);
     const res = await job.final;
     mood(null);
     if (run !== improveRun) { improving = false; return; }
     // Still typing while Pepper worked: never throw the newer words away.
-    if (getInputText().trim() !== raw) { improving = false; chipState("idle"); toast("You kept typing, so I left your text alone. Click Improve again."); return; }
-    const ok = await putInBox(res, raw, ctx, lens, job.key);
+    if (textOf(box.el).trim() !== raw) { improving = false; chipState("idle"); toast("You kept typing, so I left your text alone. Click Improve again."); return; }
+    const ok = await putInBox(res, raw, ctx, lens, job.key, box);
     improving = false;
     if (!ok) return;
     mood("happy", 1400);
     chipState("done");
-    afterImprove(res);
+    afterImprove(res, box);
   }
   function prefetch() {
-    if (!SITE || !ready() || chipMode !== "idle" || !canPrefetch()) return;
-    const raw = getInputText().trim();
-    if (raw.length < (S.settings.minChars || 6) || C.collapse(raw) === C.collapse(improvedText)) return;
+    const box = chipBox();
+    if (!box || !ready() || chipMode !== "idle" || !canPrefetch()) return;
+    const raw = textOf(box.el).trim();
+    if (raw.length < 3 || !/[\p{L}\p{N}]/u.test(raw) || C.collapse(raw) === C.collapse(improvedText)) return;
     pickLearnedLens();
-    startRewrite(raw, ctxNow(), currentLens);
+    startRewrite(raw, ctxNow(), currentLens, box.target);
   }
   async function undoImprove() {
     improveRun++;
     if (!undoState) return chipState("idle");
-    const before = undoState.before;
+    const { before, box } = undoState;
     undoState = null; lastInsert = null; improvedText = "";
     writingBox = true;
-    const r = await insertIntoSite(before);
+    const ok = box.target === "chat" ? (await insertIntoSite(before)).ok : await writeInto(box.el, before);
     writingBox = false;
     chipState("idle");
-    toast(r.ok ? "Back to what you wrote." : "Couldn't put it back. Press Ctrl+Z in the box.");
+    toast(ok ? "Back to what you wrote." : "Couldn't put it back. Press Ctrl+Z in the box.");
   }
 
   /* ---------------- consent: re-read at every send, never cached ---------------- */
@@ -1975,7 +2175,7 @@ textarea:focus,input:focus,select.inp:focus{outline:none;border-color:var(--pepp
     chrome.storage.onChanged.addListener((ch, area) => {
       if (area !== "local") return;
       for (const [k, v] of Object.entries(KEYMAP)) if (ch[k]) S[v] = ch[k].newValue ?? (v === "activeProjectId" ? null : S[v]);
-      if (ch.pepper_settings) { S.settings = redactKey(S.settings); aiState = null; if (panel.classList.contains("show")) refreshAI(); }
+      if (ch.pepper_settings) { S.settings = settingsOnly(S.settings); aiState = null; if (panel.classList.contains("show")) refreshAI(); }
       if (ch.pepper_settings || ch.pepper_profile || ch.pepper_ui) applyEnabled();
       if ((ch.pepper_consent || ch.pepper_settings) && pending && !learningOn()) { pending.cancelled = true; } // revoked mid-capture
       if (ch.pepper_pocket) { const ids = new Set(S.pocket.map(i => String(i.id))); for (const k of fileCache.keys()) if (!ids.has(String(k))) fileCache.delete(k); }

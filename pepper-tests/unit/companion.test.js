@@ -249,7 +249,7 @@ test("Wipe: everything goes, alarms and floating included, and setup starts over
 });
 
 /* ---------------- review fixes ---------------- */
-test("Update from v0.3: a key and file contents left in storage move into the vault", async () => {
+test("Update from v0.3: a key left in storage is deleted, never moved; file contents move into the vault; a keyed AI becomes Automatic", async () => {
   const bg = loadBackground();
   bg.storage._seed({ pepper_schema: 2, pepper_settings: { enabled: true, provider: "anthropic", apiKey: "sk-old-key-9999", floating: "ai" },
     pepper_profile: { answers: ANSWERS, completed: true }, pepper_history: [], pepper_pocket: [{ id: "f1", kind: "file", name: "a.pdf", hasBlob: true, size: 3 }],
@@ -258,9 +258,9 @@ test("Update from v0.3: a key and file contents left in storage move into the va
   const d = bg.storage._raw();
   assert.ok(!JSON.stringify(d).includes("sk-old-key"), "the key left storage");
   assert.ok(!("pepper_blob_f1" in d), "file bytes left storage");
-  assert.equal(bg.vault().apiKey, "sk-old-key-9999");
+  assert.equal(bg.vault().apiKey, undefined, "and was deleted, not kept");
   assert.equal(bg.vault().pepper_blob_f1, "QUJD");
-  assert.deepEqual([d.pepper_settings.hasKey, d.pepper_settings.keyHint], [true, "\u20269999"]);
+  assert.deepEqual([d.pepper_settings.provider, d.pepper_settings.floating, "hasKey" in d.pepper_settings], ["auto", "ai", false]);
   assert.equal((await bg.send({ type: "POCKET_GET_FILE", id: "f1" }, bg.fromExt)).data, "QUJD");
 });
 test("Reminders: nothing fires after reminders are turned off, a snooze doesn't outlive them, and a nudge missed while asleep is skipped", async () => {
@@ -281,23 +281,14 @@ test("Reminders: nothing fires after reminders are turned off, a snooze doesn't 
   assert.equal(bg.notifications.length, 0, "a reminder that was turned off never shows");
 });
 
-test("A saved key belongs to its provider: switching provider without a new key drops it, and it's never sent to the other one", async () => {
+test("Choosing an AI: only Automatic, Chrome's AI and None exist; anything else becomes Automatic", async () => {
   const bg = await readyBg();
-  await bg.send({ type: "SET_KEY", provider: "anthropic", apiKey: "sk-ant-123456789" }, bg.fromExt);
-  await bg.send({ type: "SET_KEY", provider: "openai" }, bg.fromExt);
-  const st = bg.storage._raw().pepper_settings;
-  assert.deepEqual([st.provider, st.hasKey, st.keyHint], ["openai", false, ""]);
-  assert.equal(bg.vault().apiKey, undefined);
-  assert.equal((await bg.send({ type: "LLM", system: "s", user: "u" }, bg.fromExt)).error, "NO_KEY");
-  assert.equal(bg.fetchCalls.length, 0, "nothing sent to OpenAI");
-  // and a key left from before with the wrong owner is refused, not sent
-  await bg.send({ type: "SET_KEY", provider: "openai", apiKey: "sk-o-123456789" }, bg.fromExt);
-  await bg.send({ type: "STORE", op: { op: "objPatch", key: "pepper_settings", patch: { provider: "anthropic" } } }, bg.fromExt);
-  assert.equal((await bg.send({ type: "LLM", system: "s", user: "u" }, bg.fromExt)).error, "NO_KEY");
-  assert.equal(bg.fetchCalls.length, 0);
-  // same provider, no new key: the key stays
-  await bg.send({ type: "SET_KEY", provider: "openai" }, bg.fromExt);
-  assert.equal(bg.vault().apiKey, "sk-o-123456789");
+  for (const [asked, saved] of [["chrome", "chrome"], ["none", "none"], ["auto", "auto"], ["openai", "auto"], ["gemini", "auto"], ["", "auto"], [undefined, "auto"]]) {
+    await bg.send({ type: "SET_PROVIDER", provider: asked }, bg.fromExt);
+    assert.equal(bg.storage._raw().pepper_settings.provider, saved, String(asked));
+  }
+  assert.equal(await bg.send({ type: "SET_PROVIDER", provider: "none" }, bg.fromPage("example.com")), "NO_RESPONSE", "web pages can't change the AI");
+  assert.deepEqual(A.PROVIDERS.map(p => p.id), ["auto", "chrome", "none"]);
 });
 test("A broken vault doesn't stop install: menus, floating and reminders are still set up", async () => {
   const bg = loadBackground();
